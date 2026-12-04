@@ -20,19 +20,19 @@ object Tracker {
         ) == AppOpsManager.MODE_ALLOWED
     }
 
-    /** Waktu app ini pertama kali diinstall. Sebelum ini nggak dihitung. */
     fun installMillis(ctx: Context): Long =
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime
 
     fun startDate(ctx: Context): LocalDate =
         Instant.ofEpochMilli(installMillis(ctx)).atZone(zone).toLocalDate()
 
-    private fun queryMillis(ctx: Context, from: Long, to: Long): Long {
+    /** Daftar sesi [mulai, selesai] dalam rentang from..to. */
+    private fun sessions(ctx: Context, from: Long, to: Long): List<LongArray> {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val events = usm.queryEvents(from, to)
+        val events = usm.queryEvents(from - 6 * 3600_000L, to)
         val e = UsageEvents.Event()
+        val raw = mutableListOf<LongArray>()
         var start = 0L
-        var total = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
             if (e.packageName != PKG) continue
@@ -40,24 +40,36 @@ object Tracker {
                 UsageEvents.Event.ACTIVITY_RESUMED -> if (start == 0L) start = e.timeStamp
                 UsageEvents.Event.ACTIVITY_PAUSED,
                 UsageEvents.Event.ACTIVITY_STOPPED -> if (start != 0L) {
-                    total += e.timeStamp - start; start = 0L
+                    raw.add(longArrayOf(start, e.timeStamp)); start = 0L
                 }
             }
         }
-        if (start != 0L) total += to - start
-        return total
+        if (start != 0L) raw.add(longArrayOf(start, to))
+        val merged = mutableListOf<LongArray>()
+        for (r in raw) {
+            val s = maxOf(r[0], from)
+            val t = minOf(r[1], to)
+            if (t <= s) continue
+            val last = merged.lastOrNull()
+            if (last != null && s - last[1] < 30_000) last[1] = t else merged.add(longArrayOf(s, t))
+        }
+        return merged
+    }
+
+    fun daySessions(ctx: Context, date: LocalDate): List<LongArray> {
+        if (!hasPermission(ctx)) return emptyList()
+        if (date.isBefore(startDate(ctx)) || date.isBefore(LocalDate.now().minusDays(8))) return emptyList()
+        val now = System.currentTimeMillis()
+        val from = maxOf(date.atStartOfDay(zone).toInstant().toEpochMilli(), installMillis(ctx))
+        val to = minOf(date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), now)
+        if (from >= to) return emptyList()
+        return sessions(ctx, from, to)
     }
 
     fun dayMillis(ctx: Context, date: LocalDate): Long {
         if (date.isBefore(startDate(ctx))) return 0L
-        val stored = Store.get(ctx, date)
-        if (!hasPermission(ctx)) return stored
-        val now = System.currentTimeMillis()
-        val from = maxOf(date.atStartOfDay(zone).toInstant().toEpochMilli(), installMillis(ctx))
-        if (from >= now) return stored
-        val to = minOf(date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), now)
-        if (from >= to) return stored
-        return maxOf(stored, queryMillis(ctx, from, to))
+        val live = daySessions(ctx, date).sumOf { it[1] - it[0] }
+        return maxOf(Store.get(ctx, date), live)
     }
 
     fun sync(ctx: Context) {
