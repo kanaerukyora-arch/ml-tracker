@@ -9,10 +9,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Susun folder
         run: |
-          mkdir -p app/src/main/java/com/mltracker
+          mkdir -p app/src/main/java/com/mltracker app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
           mv app_build.gradle.kts app/build.gradle.kts
+          mv debug.keystore app/
           mv AndroidManifest.xml app/src/main/
           mv MainActivity.kt Tracker.kt SyncWorker.kt app/src/main/java/com/mltracker/
+          mv ic_launcher_foreground.xml ic_launcher_background.xml app/src/main/res/drawable/
+          mv ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
