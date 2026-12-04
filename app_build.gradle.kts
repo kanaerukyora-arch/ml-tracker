@@ -10,7 +10,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = 3
-        versionName = "3.0"
+        versionName = "9.9.9.9"
     }
     signingConfigs {
         getByName("debug") {
