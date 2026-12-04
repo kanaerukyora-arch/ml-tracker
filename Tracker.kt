@@ -5,6 +5,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -18,6 +19,13 @@ object Tracker {
             AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName
         ) == AppOpsManager.MODE_ALLOWED
     }
+
+    /** Waktu app ini pertama kali diinstall. Sebelum ini nggak dihitung. */
+    fun installMillis(ctx: Context): Long =
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).firstInstallTime
+
+    fun startDate(ctx: Context): LocalDate =
+        Instant.ofEpochMilli(installMillis(ctx)).atZone(zone).toLocalDate()
 
     private fun queryMillis(ctx: Context, from: Long, to: Long): Long {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
@@ -36,22 +44,22 @@ object Tracker {
                 }
             }
         }
-        if (start != 0L) total += to - start // masih main
+        if (start != 0L) total += to - start
         return total
     }
 
-    /** Total main untuk 1 hari: gabungan data tersimpan + data live Android. */
     fun dayMillis(ctx: Context, date: LocalDate): Long {
+        if (date.isBefore(startDate(ctx))) return 0L
         val stored = Store.get(ctx, date)
         if (!hasPermission(ctx)) return stored
         val now = System.currentTimeMillis()
-        val from = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        if (from > now) return 0L
+        val from = maxOf(date.atStartOfDay(zone).toInstant().toEpochMilli(), installMillis(ctx))
+        if (from >= now) return stored
         val to = minOf(date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), now)
+        if (from >= to) return stored
         return maxOf(stored, queryMillis(ctx, from, to))
     }
 
-    /** Simpan 8 hari terakhir ke penyimpanan permanen (Android cuma nyimpen event ~7-10 hari). */
     fun sync(ctx: Context) {
         if (!hasPermission(ctx)) return
         val today = LocalDate.now()
