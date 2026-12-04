@@ -6,11 +6,15 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,12 +27,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -37,6 +48,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -139,10 +152,128 @@ class MainActivity : ComponentActivity() {
         SyncWorker.schedule(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8B5CF6))) {
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0720), contentColor = Color.White) { Screen() }
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0720), contentColor = Color.White) {
+                    var splash by remember { mutableStateOf(true) }
+                    LaunchedEffect(Unit) { delay(1500); splash = false }
+                    Box(Modifier.fillMaxSize()) {
+                        Screen()
+                        AnimatedVisibility(visible = splash, exit = fadeOut(tween(600))) { Splash() }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+fun Splash() {
+    val t = rememberInfiniteTransition(label = "splash")
+    val scale by t.animateFloat(
+        initialValue = 0.94f, targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse"
+    )
+    Box(Modifier.fillMaxSize().background(Color(0xFF0B0720)), contentAlignment = Alignment.Center) {
+        Image(
+            painterResource(R.drawable.ic_launcher_foreground), null,
+            Modifier.fillMaxWidth().aspectRatio(1f).scale(scale)
+        )
+    }
+}
+
+enum class IcKind { Home, Chart, Clock, Cal, Game }
+
+/** Icon garis neon (digambar sendiri, tanpa emoji) dengan efek glow. */
+@Composable
+fun Ic(kind: IcKind, sz: Dp = 20.dp, tint: Color = Color(0xFFE9D5FF)) {
+    Canvas(Modifier.size(sz)) {
+        val u = this.size.minDimension / 24f
+        for (pass in 0..1) {
+            val c = if (pass == 0) tint.copy(alpha = 0.28f) else tint
+            val sw = (if (pass == 0) 5.5f else 2f) * u
+            val st = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            when (kind) {
+                IcKind.Home -> {
+                    val roof = Path().apply {
+                        moveTo(3f * u, 11f * u); lineTo(12f * u, 3.5f * u); lineTo(21f * u, 11f * u)
+                    }
+                    val wall = Path().apply {
+                        moveTo(5.5f * u, 9.5f * u); lineTo(5.5f * u, 20f * u); lineTo(10f * u, 20f * u)
+                        lineTo(10f * u, 14f * u); lineTo(14f * u, 14f * u); lineTo(14f * u, 20f * u)
+                        lineTo(18.5f * u, 20f * u); lineTo(18.5f * u, 9.5f * u)
+                    }
+                    drawPath(roof, c, style = st)
+                    drawPath(wall, c, style = st)
+                }
+                IcKind.Chart -> {
+                    val w = sw * 1.5f
+                    drawLine(c, Offset(6f * u, 20f * u), Offset(6f * u, 13f * u), w, StrokeCap.Round)
+                    drawLine(c, Offset(12f * u, 20f * u), Offset(12f * u, 5f * u), w, StrokeCap.Round)
+                    drawLine(c, Offset(18f * u, 20f * u), Offset(18f * u, 10f * u), w, StrokeCap.Round)
+                }
+                IcKind.Clock -> {
+                    drawCircle(c, radius = 9f * u, center = Offset(12f * u, 12f * u), style = st)
+                    drawLine(c, Offset(12f * u, 7f * u), Offset(12f * u, 12f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(12f * u, 12f * u), Offset(15.5f * u, 14f * u), sw, StrokeCap.Round)
+                }
+                IcKind.Cal -> {
+                    drawRoundRect(c, topLeft = Offset(3.5f * u, 5.5f * u), size = Size(17f * u, 15f * u),
+                        cornerRadius = CornerRadius(3f * u, 3f * u), style = st)
+                    drawLine(c, Offset(3.5f * u, 10.5f * u), Offset(20.5f * u, 10.5f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(8f * u, 3f * u), Offset(8f * u, 7f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(16f * u, 3f * u), Offset(16f * u, 7f * u), sw, StrokeCap.Round)
+                }
+                IcKind.Game -> {
+                    drawRoundRect(c, topLeft = Offset(2.5f * u, 7f * u), size = Size(19f * u, 11f * u),
+                        cornerRadius = CornerRadius(5.5f * u, 5.5f * u), style = st)
+                    drawLine(c, Offset(7f * u, 10.5f * u), Offset(7f * u, 14.5f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(5f * u, 12.5f * u), Offset(9f * u, 12.5f * u), sw, StrokeCap.Round)
+                    drawCircle(c, radius = 1.1f * u, center = Offset(15.2f * u, 11.5f * u))
+                    drawCircle(c, radius = 1.1f * u, center = Offset(18f * u, 13.5f * u))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun IconLabel(
+    kind: IcKind, text: String, modifier: Modifier = Modifier,
+    fontSize: TextUnit = TextUnit.Unspecified, color: Color = SOFT, bold: Boolean = false
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Ic(kind, 16.dp, color)
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = fontSize, color = color, fontWeight = if (bold) FontWeight.Bold else null)
+    }
+}
+
+/** Titik hijau berdenyut pengganti emoji bulat hijau. */
+@Composable
+fun LiveDot() {
+    val a by rememberInfiniteTransition(label = "live").animateFloat(
+        0.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "a")
+    Canvas(Modifier.size(12.dp)) {
+        drawCircle(GREEN.copy(alpha = a * 0.35f), radius = this.size.minDimension / 2f)
+        drawCircle(GREEN, radius = this.size.minDimension / 4.5f)
+    }
+}
+
+/** Teks berkilau: cahaya putih menyapu teks + glow ungu. */
+@Composable
+fun shimmerStyle(
+    glow: Color = Color(0xFFA78BFA), blur: Float = 18f,
+    base: Color = Color(0xFFD8B4FE), hi: Color = Color.White,
+    span: Float = 1200f, ms: Int = 2600
+): TextStyle {
+    val x by rememberInfiniteTransition(label = "shim").animateFloat(
+        -400f, span, infiniteRepeatable(tween(ms, easing = LinearEasing)), label = "x")
+    return TextStyle(
+        brush = Brush.linearGradient(
+            colors = listOf(base, base, hi, base, base),
+            start = Offset(x, 0f), end = Offset(x + 400f, 0f)
+        ),
+        shadow = Shadow(glow, Offset.Zero, blur)
+    )
 }
 
 @Composable
@@ -185,10 +316,10 @@ fun Screen() {
                 }
             }
             NavigationBar(containerColor = Color(0xEE120A2E)) {
-                listOf("🏠" to "Beranda", "📊" to "Statistik", "🕒" to "Riwayat").forEachIndexed { i, (e, l) ->
+                listOf(IcKind.Home to "Beranda", IcKind.Chart to "Statistik", IcKind.Clock to "Riwayat").forEachIndexed { i, (k, l) ->
                     NavigationBarItem(
                         selected = nav == i, onClick = { nav = i },
-                        icon = { Text(e, fontSize = 20.sp) }, label = { Text(l) },
+                        icon = { Ic(k, 24.dp, if (nav == i) Color.White else SOFT) }, label = { Text(l) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Color(0xFF4C2A9A),
                             selectedTextColor = Color.White, unselectedTextColor = SOFT
@@ -210,8 +341,8 @@ fun Clock() {
     val pulse = rememberInfiniteTransition(label = "glow").animateFloat(
         10f, 26f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "p")
     Column {
-        Text(now.format(clockFmt), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF),
-            style = TextStyle(shadow = Shadow(Color(0xFFC4B5FD), Offset.Zero, pulse.value)))
+        Text(now.format(clockFmt), fontSize = 34.sp, fontWeight = FontWeight.Bold,
+            style = shimmerStyle(glow = Color(0xFFC4B5FD), blur = pulse.value, span = 900f, ms = 2200))
         Text(now.format(topFmt), fontSize = 13.sp, color = SOFT)
     }
 }
@@ -220,12 +351,12 @@ fun Clock() {
 fun Title() {
     val pulse = rememberInfiniteTransition(label = "glow2").animateFloat(
         18f, 40f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "p2")
-    val glow = TextStyle(shadow = Shadow(Color(0xFFA78BFA), Offset.Zero, pulse.value))
+    val glow = shimmerStyle(blur = pulse.value)
     Column(Modifier.padding(top = 8.dp)) {
         Text("Lexiaa", fontSize = 54.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
-            fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF), style = glow)
+            fontWeight = FontWeight.Bold, style = glow)
         Text("Time ML", fontSize = 40.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
-            fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF), style = glow)
+            fontWeight = FontWeight.Bold, style = glow)
         Text("— Track Your ML Playtime —", fontSize = 13.sp, color = SOFT, fontStyle = FontStyle.Italic)
         Spacer(Modifier.height(70.dp))
     }
@@ -248,10 +379,13 @@ fun Home(s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: (
             Glass(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("🎮 Playtime Hari Ini", color = SOFT)
-                        Text(fmt(s.today), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                        IconLabel(IcKind.Game, "Playtime Hari Ini")
+                        Text(fmt(s.today), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 14f, span = 700f, ms = 2400))
                         Text("≈ ${s.today / 60_000} menit", fontSize = 13.sp, color = SOFT)
-                        if (s.playing) Text("🟢 Lagi main ML...", fontSize = 13.sp, color = GREEN)
+                        if (s.playing) Row(verticalAlignment = Alignment.CenterVertically) {
+                            LiveDot(); Spacer(Modifier.width(6.dp))
+                            Text("Lagi main ML...", fontSize = 13.sp, color = GREEN)
+                        }
                     }
                     if (icon != null) Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
                 }
@@ -260,14 +394,14 @@ fun Home(s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: (
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Glass(Modifier.weight(1f)) {
-                    Text("📅 Total Perminggu", fontSize = 13.sp, color = SOFT)
-                    Text(fmt(s.week), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    IconLabel(IcKind.Cal, "Total Perminggu", fontSize = 13.sp)
+                    Text(fmt(s.week), fontSize = 18.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 10f, span = 500f))
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { onStat(0) }) { Text("Lihat Detail", fontSize = 12.sp) }
                 }
                 Glass(Modifier.weight(1f)) {
-                    Text("🗓️ Total 1 Bulan", fontSize = 13.sp, color = SOFT)
-                    Text(fmt(s.month), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    IconLabel(IcKind.Cal, "Total 1 Bulan", fontSize = 13.sp)
+                    Text(fmt(s.month), fontSize = 18.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 10f, span = 500f))
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { onStat(1) }) { Text("Lihat Detail", fontSize = 12.sp) }
                 }
@@ -281,7 +415,7 @@ fun Home(s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: (
         item {
             Glass(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🕒 Aktivitas Terakhir", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                    IconLabel(IcKind.Clock, "Aktivitas Terakhir", Modifier.weight(1f), color = Color(0xFFF3E8FF), bold = true)
                     TextButton(onClick = onAll) { Text("Lihat Semua ›") }
                 }
                 val l = s.last
@@ -329,17 +463,17 @@ fun Stats(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         if (tab == 0) onWeek(weekStart.minusWeeks(1)) else onMonth(month.minusMonths(1))
-                    }, enabled = canPrev) { Text("◀") }
+                    }, enabled = canPrev) { Text("‹", fontSize = 24.sp) }
                     Text(label, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
                     TextButton(onClick = {
                         if (tab == 0) onWeek(weekStart.plusWeeks(1)) else onMonth(month.plusMonths(1))
-                    }, enabled = canNext) { Text("▶") }
+                    }, enabled = canNext) { Text("›", fontSize = 24.sp) }
                 }
             }
             item {
                 Glass(Modifier.fillMaxWidth()) {
                     Text(if (tab == 0) "Total minggu ini" else "Total bulan ini", fontSize = 13.sp, color = SOFT)
-                    Text(fmt(total), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(fmt(total), fontSize = 28.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 14f, span = 700f, ms = 2400))
                     Spacer(Modifier.height(8.dp))
                     Text("Rata-rata/hari: ${fmt(avg)}")
                     Text("Hari terlama: ${fmt(best)}")
