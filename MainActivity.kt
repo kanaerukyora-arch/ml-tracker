@@ -6,6 +6,11 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +60,7 @@ private val sFmt = DateTimeFormatter.ofPattern("d MMM", loc)
 private val mFmt = DateTimeFormatter.ofPattern("MMMM yyyy", loc)
 private val startFmt = DateTimeFormatter.ofPattern("d MMMM yyyy", loc)
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+private val clockFmt = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 private val CARD = Color(0xB31A1240)
 private val EDGE = Color(0x998B5CF6)
@@ -133,7 +139,7 @@ class MainActivity : ComponentActivity() {
         SyncWorker.schedule(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8B5CF6))) {
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0720)) { Screen() }
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0720), contentColor = Color.White) { Screen() }
             }
         }
     }
@@ -165,6 +171,7 @@ fun Screen() {
         snap = withContext(Dispatchers.IO) { Tracker.sync(ctx); load(ctx, nav, tab, weekStart, month) }
     }
 
+    ProvideTextStyle(TextStyle(color = Color.White, shadow = Shadow(Color(0xAAA78BFA), Offset.Zero, 14f))) {
     Box(Modifier.fillMaxSize()) {
         Image(painterResource(R.drawable.bg_ungu), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x220B0720), Color(0xDD0B0720)))))
@@ -191,31 +198,45 @@ fun Screen() {
             }
         }
     }
+    }
+}
+
+@Composable
+fun Clock() {
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) { now = LocalDateTime.now(); delay(1000 - System.currentTimeMillis() % 1000) }
+    }
+    val pulse = rememberInfiniteTransition(label = "glow").animateFloat(
+        10f, 26f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "p")
+    Column {
+        Text(now.format(clockFmt), fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF),
+            style = TextStyle(shadow = Shadow(Color(0xFFC4B5FD), Offset.Zero, pulse.value)))
+        Text(now.format(topFmt), fontSize = 13.sp, color = SOFT)
+    }
+}
+
+@Composable
+fun Title() {
+    val pulse = rememberInfiniteTransition(label = "glow2").animateFloat(
+        18f, 40f, infiniteRepeatable(tween(2200), RepeatMode.Reverse), label = "p2")
+    val glow = TextStyle(shadow = Shadow(Color(0xFFA78BFA), Offset.Zero, pulse.value))
+    Column(Modifier.padding(top = 8.dp)) {
+        Text("Lexiaa", fontSize = 54.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+            fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF), style = glow)
+        Text("Time ML", fontSize = 40.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+            fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF), style = glow)
+        Text("— Track Your ML Playtime —", fontSize = 13.sp, color = SOFT, fontStyle = FontStyle.Italic)
+        Spacer(Modifier.height(70.dp))
+    }
 }
 
 @Composable
 fun Home(s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: () -> Unit) {
     val ctx = LocalContext.current
-    val now = remember(tick) { LocalDateTime.now() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column {
-                Text(now.format(timeFmt), fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                Text(now.format(topFmt), fontSize = 13.sp, color = SOFT)
-            }
-        }
-        item {
-            Column(Modifier.padding(top = 8.dp)) {
-                Text("Lexiaa", fontSize = 54.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF),
-                    style = TextStyle(shadow = Shadow(Color(0xFFA78BFA), Offset.Zero, 28f)))
-                Text("Time ML", fontSize = 40.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Bold, color = Color(0xFFF3E8FF),
-                    style = TextStyle(shadow = Shadow(Color(0xFFA78BFA), Offset.Zero, 28f)))
-                Text("— Track Your ML Playtime —", fontSize = 13.sp, color = SOFT, fontStyle = FontStyle.Italic)
-                Spacer(Modifier.height(70.dp))
-            }
-        }
+        item { Clock() }
+        item { Title() }
         if (!s.granted) item {
             Glass(Modifier.fillMaxWidth()) {
                 Text("Izin Usage Access belum aktif. Aktifkan untuk \"ML Time Tracker\".")
