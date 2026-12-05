@@ -12,7 +12,7 @@ jobs:
           mkdir -p app/src/main/java/com/mltracker app/src/main/res/drawable-nodpi app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/layout app/src/main/res/xml app/src/main/res/raw
           mv app_build.gradle.kts app/build.gradle.kts
           mv debug.keystore app/
-          mv bg_ungu.jpg widget_bg.jpg app/src/main/res/drawable-nodpi/
+          mv bg_ungu.jpg widget_bg.jpg flame_*.png app/src/main/res/drawable-nodpi/
           mv AndroidManifest.xml app/src/main/
           mv *.kt app/src/main/java/com/mltracker/
           mv ic_launcher_foreground.* ic_launcher_background.xml app/src/main/res/drawable/
