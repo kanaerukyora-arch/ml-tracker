@@ -8,7 +8,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,20 +40,42 @@ fun ExploreButton(onClick: () -> Unit) {
     }
 }
 
-private class Feature(val title: String, val desc: String, val page: Int?)
+private class Feature(val title: String, val desc: String, val closed: Boolean = false)
 
 private val FEATURES = listOf(
-    Feature("HD Status Video", "Keep your video sharp when posting to WhatsApp Status.", 2),
-    Feature("Feature 2", "Coming Soon", null),
-    Feature("Feature 3", "Coming Soon", null),
-    Feature("Feature 4", "Coming Soon", null),
-    Feature("Feature 5", "Coming Soon", null),
-    Feature("Feature 6", "Coming Soon", null)
+    Feature("HD Status Video", "Keep your video sharp when posting to WhatsApp Status.", closed = true),
+    Feature("Feature 2", "Coming Soon"),
+    Feature("Feature 3", "Coming Soon"),
+    Feature("Feature 4", "Coming Soon"),
+    Feature("Feature 5", "Coming Soon"),
+    Feature("Feature 6", "Coming Soon")
 )
 
-/** onOpen(page): 2 = HD Status Video. */
+private val CLOSED_RED = Color(0xFFF87171)
+
+/** HD Status Video sudah ditutup: kartunya tetap tampil, tapi cuma memunculkan popup ini. */
 @Composable
-fun ExploreScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
+private fun ClosedDialog(onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Glass(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Project Discontinued", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = CLOSED_RED)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "HD Status Video is no longer in development.",
+                    fontSize = 14.sp, color = SOFT, textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onClose) { Text("OK") }
+            }
+        }
+    }
+}
+
+@Composable
+fun ExploreScreen(onBack: () -> Unit) {
+    var showClosed by remember { mutableStateOf(false) }
+    if (showClosed) ClosedDialog { showClosed = false }
     LazyColumn(
         Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -57,18 +87,20 @@ fun ExploreScreen(onBack: () -> Unit, onOpen: (Int) -> Unit) {
         }
         FEATURES.forEachIndexed { i, f ->
             item {
-                val p = f.page
                 Glass(
                     Modifier.fillMaxWidth()
-                        .then(if (p != null) Modifier.clickable { onOpen(p) } else Modifier.alpha(0.6f))
+                        .then(if (f.closed) Modifier.clickable { showClosed = true } else Modifier.alpha(0.6f))
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${i + 1}. ${f.title}", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(2.dp))
-                            Text(f.desc, fontSize = 13.sp, color = if (p != null) SOFT else GREEN)
+                            Text(
+                                if (f.closed) "Discontinued" else f.desc,
+                                fontSize = 13.sp, color = if (f.closed) CLOSED_RED else GREEN
+                            )
                         }
-                        if (p != null) Text("›", fontSize = 24.sp, color = SOFT)
+                        if (f.closed) Text("›", fontSize = 24.sp, color = SOFT)
                     }
                 }
             }

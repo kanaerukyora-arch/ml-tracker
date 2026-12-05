@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 object Tracker {
-    const val PKG = "com.mobile.legends"
+    const val PKG = "com.mobile.legends" // dipertahankan untuk kompatibilitas (ML)
     private val zone get() = ZoneId.systemDefault()
 
     fun hasPermission(ctx: Context): Boolean {
@@ -27,7 +27,7 @@ object Tracker {
         Instant.ofEpochMilli(installMillis(ctx)).atZone(zone).toLocalDate()
 
     /** Daftar sesi [mulai, selesai] dalam rentang from..to. */
-    private fun sessions(ctx: Context, from: Long, to: Long): List<LongArray> {
+    private fun sessions(ctx: Context, app: PlayApp, from: Long, to: Long): List<LongArray> {
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val events = usm.queryEvents(from - 6 * 3600_000L, to)
         val e = UsageEvents.Event()
@@ -35,7 +35,7 @@ object Tracker {
         var start = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
-            if (e.packageName != PKG) continue
+            if (e.packageName !in app.pkgs) continue
             when (e.eventType) {
                 UsageEvents.Event.ACTIVITY_RESUMED -> if (start == 0L) start = e.timeStamp
                 UsageEvents.Event.ACTIVITY_PAUSED,
@@ -56,32 +56,34 @@ object Tracker {
         return merged
     }
 
-    fun daySessions(ctx: Context, date: LocalDate): List<LongArray> {
+    fun daySessions(ctx: Context, date: LocalDate, app: PlayApp = Apps.ML): List<LongArray> {
         if (!hasPermission(ctx)) return emptyList()
         if (date.isBefore(startDate(ctx)) || date.isBefore(LocalDate.now().minusDays(8))) return emptyList()
         val now = System.currentTimeMillis()
         val from = maxOf(date.atStartOfDay(zone).toInstant().toEpochMilli(), installMillis(ctx))
         val to = minOf(date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), now)
         if (from >= to) return emptyList()
-        return sessions(ctx, from, to)
+        return sessions(ctx, app, from, to)
     }
 
-    fun dayMillis(ctx: Context, date: LocalDate): Long {
+    fun dayMillis(ctx: Context, date: LocalDate, app: PlayApp = Apps.ML): Long {
         if (date.isBefore(startDate(ctx))) return 0L
-        val live = daySessions(ctx, date).sumOf { it[1] - it[0] }
-        return maxOf(Store.get(ctx, date), live)
+        val live = daySessions(ctx, date, app).sumOf { it[1] - it[0] }
+        return maxOf(Store.get(ctx, date, app), live)
     }
 
     fun sync(ctx: Context) {
         if (!hasPermission(ctx)) return
         val today = LocalDate.now()
-        for (i in 0..7) {
-            val d = today.minusDays(i.toLong())
-            Store.put(ctx, d, dayMillis(ctx, d))
+        for (app in Apps.ALL) {
+            for (i in 0..7) {
+                val d = today.minusDays(i.toLong())
+                Store.put(ctx, d, dayMillis(ctx, d, app), app)
+            }
         }
     }
 
-    fun isPlayingNow(ctx: Context): Boolean {
+    fun isPlayingNow(ctx: Context, app: PlayApp = Apps.ML): Boolean {
         if (!hasPermission(ctx)) return false
         val usm = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val now = System.currentTimeMillis()
@@ -90,7 +92,7 @@ object Tracker {
         var playing = false
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
-            if (e.packageName != PKG) continue
+            if (e.packageName !in app.pkgs) continue
             if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) playing = true
             if (e.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
                 e.eventType == UsageEvents.Event.ACTIVITY_STOPPED) playing = false
@@ -101,8 +103,10 @@ object Tracker {
 
 object Store {
     private fun prefs(c: Context) = c.getSharedPreferences("history", Context.MODE_PRIVATE)
-    fun get(c: Context, d: LocalDate) = prefs(c).getLong(d.toString(), 0L)
-    fun put(c: Context, d: LocalDate, ms: Long) {
-        if (ms > get(c, d)) prefs(c).edit().putLong(d.toString(), ms).apply()
+    // ML memakai key lama (tanggal saja) supaya riwayat lama tetap aman; TikTok pakai awalan "tt_".
+    private fun k(d: LocalDate, app: PlayApp) = app.prefix + d.toString()
+    fun get(c: Context, d: LocalDate, app: PlayApp = Apps.ML) = prefs(c).getLong(k(d, app), 0L)
+    fun put(c: Context, d: LocalDate, ms: Long, app: PlayApp = Apps.ML) {
+        if (ms > get(c, d, app)) prefs(c).edit().putLong(k(d, app), ms).apply()
     }
 }

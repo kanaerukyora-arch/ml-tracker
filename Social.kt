@@ -73,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,7 +91,7 @@ private val PASS_RE = Regex("^[A-Za-z0-9]{6}$")
 
 /** Api digambar sendiri. alive=false -> abu-abu padam. animate=true -> berkedip + percikan. */
 @Composable
-fun FlameIcon(dp: Dp, alive: Boolean, animate: Boolean) {
+fun FlameIcon(dp: Dp, alive: Boolean, animate: Boolean, app: PlayApp = Apps.ML) {
     val t = rememberInfiniteTransition(label = "flame")
     val flick by t.animateFloat(
         0.93f, 1.07f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "flick"
@@ -116,7 +117,10 @@ fun FlameIcon(dp: Dp, alive: Boolean, animate: Boolean) {
         if (alive) {
             val c = Offset(12f * u, 15f * u)
             drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0x66FF7A00), Color.Transparent), center = c, radius = 13f * u),
+                brush = Brush.radialGradient(
+                    listOf(if (app.isMl) Color(0x66FF7A00) else Color(0x6638BDF8), Color.Transparent),
+                    center = c, radius = 13f * u
+                ),
                 radius = 13f * u, center = c
             )
         }
@@ -141,8 +145,16 @@ fun FlameIcon(dp: Dp, alive: Boolean, animate: Boolean) {
             cb(11.4f, 12.6f, 11.6f, 11.8f, 12f, 11f)
             close()
         }
-        val outerColors = if (alive) listOf(Color(0xFFFFB020), Color(0xFFFF4500)) else listOf(Color(0xFF7C7898), Color(0xFF55516F))
-        val innerColors = if (alive) listOf(Color(0xFFFFF176), Color(0xFFFFC107)) else listOf(Color(0xFF9C98B6), Color(0xFF7C7898))
+        val outerColors = when {
+            !alive -> listOf(Color(0xFF7C7898), Color(0xFF55516F))
+            app.isMl -> listOf(Color(0xFFFFB020), Color(0xFFFF4500))
+            else -> listOf(Color(0xFF38BDF8), Color(0xFF1D4ED8))      // api TikTok: biru
+        }
+        val innerColors = when {
+            !alive -> listOf(Color(0xFF9C98B6), Color(0xFF7C7898))
+            app.isMl -> listOf(Color(0xFFFFF176), Color(0xFFFFC107))
+            else -> listOf(Color(0xFFE0F2FE), Color(0xFF7DD3FC))
+        }
         drawPath(outer, Brush.verticalGradient(outerColors, startY = py(2f), endY = 22f * u))
         drawPath(inner, Brush.verticalGradient(innerColors, startY = py(11f), endY = 22f * u))
 
@@ -150,7 +162,7 @@ fun FlameIcon(dp: Dp, alive: Boolean, animate: Boolean) {
             for (i in 0..2) {
                 val pr = (phase + i / 3f) % 1f
                 drawCircle(
-                    Color(0xFFFFD54F).copy(alpha = (1f - pr) * 0.9f),
+                    (if (app.isMl) Color(0xFFFFD54F) else Color(0xFFBAE6FD)).copy(alpha = (1f - pr) * 0.9f),
                     radius = (1.1f - pr * 0.6f) * u,
                     center = Offset((8f + i * 4f) * u, (16f - pr * 14f) * u)
                 )
@@ -160,25 +172,30 @@ fun FlameIcon(dp: Dp, alive: Boolean, animate: Boolean) {
 }
 
 @Composable
-fun StreakCard(me: MyStats?, onRestore: () -> Unit) {
+fun StreakCard(me: MyStats?, onRestore: () -> Unit, app: PlayApp = Apps.ML) {
     Glass(Modifier.fillMaxWidth()) {
         if (me == null) {
-            Text("Memuat streak...", color = SOFT)
+            Text("Memuat streak ${app.label}...", color = SOFT)
         } else {
             val alive = me.streak > 0
+            val g = app.goalMin
             val sub = when {
                 me.canRestore -> "Kemarin bolong. Pulihkan sekarang sebelum api hangus!"
-                alive && !me.todayOk -> "Main ML minimal 30 menit hari ini biar api tetap nyala"
-                alive -> "Aman! Target 30 menit hari ini sudah tercapai"
-                else -> "Api padam. Main ML minimal 30 menit buat nyalain lagi"
+                alive && !me.todayOk -> "${app.verb} minimal $g menit hari ini biar api tetap nyala"
+                alive -> "Aman! Target $g menit hari ini sudah tercapai"
+                else -> "Api padam. ${app.verb} minimal $g menit buat nyalain lagi"
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlameIcon(64.dp, alive, me.streak >= 3)
+                FlameIcon(64.dp, alive, me.streak >= 3, app)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (alive) "${me.streak} hari berturut-turut" else "Api padam",
                         fontSize = 20.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        app.label, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp, color = app.accentSoft
                     )
                     Text(sub, fontSize = 13.sp, color = SOFT)
                 }
@@ -186,7 +203,7 @@ fun StreakCard(me: MyStats?, onRestore: () -> Unit) {
             if (me.canRestore) {
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = onRestore, modifier = Modifier.fillMaxWidth()) {
-                    Text("Pulihkan api (sisa ${me.restoresLeft} dari 3 bulan ini)")
+                    Text("Pulihkan api ${app.name} (sisa ${me.restoresLeft} dari 3 bulan ini)")
                 }
             }
         }
@@ -194,18 +211,22 @@ fun StreakCard(me: MyStats?, onRestore: () -> Unit) {
 }
 
 @Composable
-fun StreakCelebrate(n: Int, onClose: () -> Unit) {
+fun StreakCelebrate(n: Int, app: PlayApp, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose) {
         Glass(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                FlameIcon(120.dp, true, true)
+                FlameIcon(120.dp, true, true, app)
                 Text(
                     "$n HARI", fontSize = 40.sp, fontWeight = FontWeight.Bold,
-                    style = shimmerStyle(glow = Color(0xFFFF7A00), base = Color(0xFFFFB020), blur = 24f, span = 700f)
+                    style = shimmerStyle(
+                        glow = if (app.isMl) Color(0xFFFF7A00) else Color(0xFF0EA5E9),
+                        base = app.accentSoft, blur = 24f, span = 700f
+                    )
                 )
+                Text(app.label, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = app.accentSoft)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Streak api lo nyala! Main ML minimal 30 menit tiap hari biar ga padam.",
+                    "Streak api lo nyala! ${app.verb} minimal ${app.goalMin} menit tiap hari biar ga padam.",
                     textAlign = TextAlign.Center, color = SOFT
                 )
                 Spacer(Modifier.height(14.dp))
@@ -239,7 +260,7 @@ fun ReminderCard() {
             Column(Modifier.weight(1f)) {
                 Text("Pengingat api streak", fontWeight = FontWeight.Bold)
                 Text(
-                    "Notifikasi jam %02d:%02d kalau kamu belum main 30 menit".format(h, m),
+                    "Notifikasi jam %02d:%02d kalau target belum tercapai (ML 30 menit, TikTok 60 menit)".format(h, m),
                     fontSize = 12.sp, color = SOFT
                 )
             }
@@ -280,39 +301,43 @@ fun ReminderCard() {
 // ====================== SPOTLIGHT JUARA 1 ======================
 
 @Composable
-private fun StatBox(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x33FFFFFF)).padding(8.dp)) {
-        Text(label, fontSize = 11.sp, color = SOFT)
-        Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+private fun MiniStat(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), fontSize = 11.sp, color = SOFT, maxLines = 1)
+        Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
+/** Kartu Juara 1 versi ringkas (setengah lebar): ML di kiri, TikTok di kanan. */
 @Composable
-fun Spotlight(top: LbRow?, loaded: Boolean) {
-    Glass(Modifier.fillMaxWidth()) {
+fun Spotlight(top: LbRow?, loaded: Boolean, app: PlayApp, modifier: Modifier = Modifier) {
+    Glass(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Ic(IcKind.Trophy, 18.dp, GOLD)
-            Spacer(Modifier.width(8.dp))
-            Text("JUARA 1 MINGGU INI", fontSize = 12.sp, color = GOLD, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+            Ic(IcKind.Trophy, 16.dp, GOLD)
+            Spacer(Modifier.width(6.dp))
+            Text("JUARA 1", fontSize = 12.sp, color = GOLD, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        Spacer(Modifier.height(8.dp))
+        Text(
+            app.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+            color = app.accentSoft, maxLines = 1
+        )
+        Spacer(Modifier.height(6.dp))
         if (top == null) {
             Text(
-                if (loaded) "Belum ada juara. Login dan main ML buat jadi yang pertama!" else "Memuat leaderboard...",
-                color = SOFT, fontSize = 14.sp
+                if (loaded) "Belum ada juara minggu ini." else "Memuat...",
+                color = SOFT, fontSize = 12.sp
             )
         } else {
             Text(
-                top.name, fontSize = 28.sp, fontWeight = FontWeight.Bold,
-                style = shimmerStyle(glow = GOLD, base = Color(0xFFFDE68A), blur = 16f, span = 800f)
+                top.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = shimmerStyle(glow = GOLD, base = Color(0xFFFDE68A), blur = 14f, span = 600f)
             )
-            Text("@${top.username}", fontSize = 14.sp, color = SOFT)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatBox("Hari ini", fmtShort(top.todayMs), Modifier.weight(1f))
-                StatBox("Minggu ini", fmtShort(top.weekMs), Modifier.weight(1f))
-                StatBox("Bulan ini", fmtShort(top.monthMs), Modifier.weight(1f))
-            }
+            Text("@${top.username}", fontSize = 12.sp, color = SOFT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(8.dp))
+            MiniStat("Hari ini", fmtShort(top.todayMs))
+            MiniStat("Minggu ini", fmtShort(top.weekMs))
+            MiniStat("Bulan ini", fmtShort(top.monthMs))
         }
     }
 }
@@ -320,7 +345,7 @@ fun Spotlight(top: LbRow?, loaded: Boolean) {
 // ====================== LEADERBOARD ======================
 
 @Composable
-private fun LbItem(r: LbRow, mine: Boolean) {
+private fun LbItem(r: LbRow, mine: Boolean, app: PlayApp) {
     val medal = when (r.rank) {
         1 -> GOLD
         2 -> Color(0xFFD1D5DB)
@@ -350,7 +375,10 @@ private fun LbItem(r: LbRow, mine: Boolean) {
 }
 
 @Composable
-fun LeaderboardScreen(rows: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRefresh: () -> Unit) {
+fun LeaderboardScreen(
+    app: PlayApp, onApp: (PlayApp) -> Unit,
+    rows: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRefresh: () -> Unit
+) {
     LazyColumn(
         Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -362,11 +390,12 @@ fun LeaderboardScreen(rows: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRef
                     TextButton(onClick = onRefresh) { Text("Segarkan") }
                 }
                 Text(
-                    "Urut dari jam main minggu ini. Hanya akun yang sudah login yang masuk.",
+                    "Urut dari jam ${app.name} minggu ini. Hanya akun yang sudah login yang masuk.",
                     fontSize = 12.sp, color = SOFT
                 )
             }
         }
+        item { AppSwitch(app, onApp) }
         if (!loggedIn) item {
             Glass(Modifier.fillMaxWidth()) {
                 Text("Kamu masuk sebagai Guest. Login atau daftar di menu Profil supaya jam mainmu masuk leaderboard.", color = SOFT)
@@ -375,9 +404,9 @@ fun LeaderboardScreen(rows: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRef
         if (rows == null) {
             item { Text("Memuat...", color = SOFT) }
         } else if (rows.isEmpty()) {
-            item { Text("Belum ada yang masuk leaderboard minggu ini.", color = SOFT) }
+            item { Text("Belum ada yang masuk leaderboard ${app.name} minggu ini.", color = SOFT) }
         } else {
-            items(rows) { r -> LbItem(r, loggedIn && r.username == me?.username) }
+            items(rows) { r -> LbItem(r, loggedIn && r.username == me?.username, app) }
         }
     }
 }
@@ -394,9 +423,10 @@ private fun StatRow(label: String, value: String) {
 
 @Composable
 fun ProfileScreen(
-    me: MyStats?, loggedIn: Boolean,
-    onRestore: () -> Unit, onAuth: () -> Unit, onLogout: () -> Unit, onRefresh: () -> Unit
+    me: Map<String, MyStats>, loggedIn: Boolean,
+    onRestore: (PlayApp) -> Unit, onAuth: () -> Unit, onLogout: () -> Unit, onRefresh: () -> Unit
 ) {
+    val any = me.values.firstOrNull()
     LazyColumn(
         Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -415,7 +445,7 @@ fun ProfileScreen(
                     Button(onClick = onAuth, modifier = Modifier.fillMaxWidth()) { Text("Login / Daftar") }
                 }
             }
-        } else if (me == null) {
+        } else if (any == null) {
             item {
                 Glass(Modifier.fillMaxWidth()) {
                     Text("Memuat profil...", color = SOFT)
@@ -427,27 +457,42 @@ fun ProfileScreen(
             item {
                 Glass(Modifier.fillMaxWidth()) {
                     Text(
-                        me.name, fontSize = 28.sp, fontWeight = FontWeight.Bold,
+                        any.name, fontSize = 28.sp, fontWeight = FontWeight.Bold,
                         style = shimmerStyle(blur = 14f, span = 800f)
                     )
-                    Text("@${me.username}", color = SOFT)
+                    Text("@${any.username}", color = SOFT)
                     Spacer(Modifier.height(8.dp))
-                    val r = me.rank
-                    Text(
-                        if (r != null) "No $r dalam leaderboard" else "Belum masuk leaderboard (main ML dulu minggu ini)",
-                        fontWeight = FontWeight.Bold, color = if (r != null) GOLD else SOFT
-                    )
+                    Apps.ALL.forEach { app ->
+                        val r = me[app.key]?.rank
+                        Text(
+                            if (r != null) "${app.name}: No $r dalam leaderboard"
+                            else "${app.name}: belum masuk leaderboard minggu ini",
+                            fontWeight = FontWeight.Bold, color = if (r != null) GOLD else SOFT
+                        )
+                    }
                 }
             }
-            item {
-                Glass(Modifier.fillMaxWidth()) {
-                    StatRow("Jam main hari ini", fmt(me.todayMs))
-                    StatRow("Jam main seminggu", fmt(me.weekMs))
-                    StatRow("Jam main sebulan", fmt(me.monthMs))
-                    StatRow("Api streak", "${me.streak} hari")
+            Apps.ALL.forEach { app ->
+                val m = me[app.key]
+                if (m != null) {
+                    item {
+                        Glass(Modifier.fillMaxWidth()) {
+                            Text(
+                                app.label, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                                color = app.accentSoft
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            StatRow("Jam hari ini", fmt(m.todayMs))
+                            StatRow("Jam seminggu", fmt(m.weekMs))
+                            StatRow("Jam sebulan", fmt(m.monthMs))
+                            StatRow("Api streak", "${m.streak} hari")
+                        }
+                    }
                 }
             }
-            item { StreakCard(me, onRestore) }
+            Apps.ALL.forEach { app ->
+                item { StreakCard(me[app.key], { onRestore(app) }, app) }
+            }
             item { ReminderCard() }
             item {
                 OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Keluar") }

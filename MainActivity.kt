@@ -107,46 +107,55 @@ fun monday(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(Da
 
 class DayHist(val date: LocalDate, val total: Long, val sessions: List<LongArray>)
 
-class Snap(
-    val granted: Boolean, val playing: Boolean, val start: LocalDate,
-    val today: Long, val week: Long, val month: Long,
+/** Data satu aplikasi. days/hist hanya diisi untuk aplikasi yang sedang dipilih di Statistik/Riwayat. */
+class AppSnap(
+    val playing: Boolean, val today: Long, val week: Long, val month: Long,
     val last: Triple<LocalDate, Long, Long>?,
     val days: List<Pair<LocalDate, Long?>>, val hist: List<DayHist>
 )
 
-fun load(ctx: Context, nav: Int, tab: Int, weekStart: LocalDate, month: YearMonth): Snap {
+class Snap(val granted: Boolean, val start: LocalDate, val ml: AppSnap, val tt: AppSnap) {
+    fun of(app: PlayApp): AppSnap = if (app.isMl) ml else tt
+}
+
+fun load(ctx: Context, nav: Int, tab: Int, weekStart: LocalDate, month: YearMonth, sel: PlayApp): Snap {
     val today = LocalDate.now()
     val start = Tracker.startDate(ctx)
-    fun dm(d: LocalDate): Long? =
-        if (d.isBefore(start) || d.isAfter(today)) null else Tracker.dayMillis(ctx, d)
 
-    val todayMs = dm(today) ?: 0L
-    val week = (0..6).mapNotNull { dm(monday(today).plusDays(it.toLong())) }.sum()
-    val mon = (1..today.dayOfMonth).mapNotNull { dm(today.withDayOfMonth(it)) }.sum()
+    fun build(app: PlayApp): AppSnap {
+        fun dm(d: LocalDate): Long? =
+            if (d.isBefore(start) || d.isAfter(today)) null else Tracker.dayMillis(ctx, d, app)
 
-    var last: Triple<LocalDate, Long, Long>? = null
-    for (i in 0..7) {
-        val d = today.minusDays(i.toLong())
-        val s = Tracker.daySessions(ctx, d).filter { it[1] - it[0] >= 60_000 }
-        if (s.isNotEmpty()) { last = Triple(d, s.last()[0], s.last()[1]); break }
+        val todayMs = dm(today) ?: 0L
+        val week = (0..6).mapNotNull { dm(monday(today).plusDays(it.toLong())) }.sum()
+        val mon = (1..today.dayOfMonth).mapNotNull { dm(today.withDayOfMonth(it)) }.sum()
+
+        var last: Triple<LocalDate, Long, Long>? = null
+        for (i in 0..7) {
+            val d = today.minusDays(i.toLong())
+            val s = Tracker.daySessions(ctx, d, app).filter { it[1] - it[0] >= 60_000 }
+            if (s.isNotEmpty()) { last = Triple(d, s.last()[0], s.last()[1]); break }
+        }
+
+        val isSel = app.key == sel.key
+        val days = if (nav == 1 && isSel) {
+            val range = if (tab == 0) (0..6).map { weekStart.plusDays(it.toLong()) }
+            else (1..month.lengthOfMonth()).map { month.atDay(it) }
+            range.map { it to dm(it) }
+        } else emptyList()
+
+        val hist = if (nav == 2 && isSel) {
+            (0..30).map { today.minusDays(it.toLong()) }.filter { !it.isBefore(start) }.mapNotNull { d ->
+                val t = dm(d) ?: 0L
+                if (t > 0) DayHist(d, t, Tracker.daySessions(ctx, d, app).filter { it[1] - it[0] >= 60_000 }.reversed())
+                else null
+            }
+        } else emptyList()
+
+        return AppSnap(Tracker.isPlayingNow(ctx, app), todayMs, week, mon, last, days, hist)
     }
 
-    val days = if (nav == 1) {
-        val range = if (tab == 0) (0..6).map { weekStart.plusDays(it.toLong()) }
-        else (1..month.lengthOfMonth()).map { month.atDay(it) }
-        range.map { it to dm(it) }
-    } else emptyList()
-
-    val hist = if (nav == 2) {
-        (0..30).map { today.minusDays(it.toLong()) }.filter { !it.isBefore(start) }.mapNotNull { d ->
-            val t = dm(d) ?: 0L
-            if (t > 0) DayHist(d, t, Tracker.daySessions(ctx, d).filter { it[1] - it[0] >= 60_000 }.reversed())
-            else null
-        }
-    } else emptyList()
-
-    return Snap(Tracker.hasPermission(ctx), Tracker.isPlayingNow(ctx), start,
-        todayMs, week, mon, last, days, hist)
+    return Snap(Tracker.hasPermission(ctx), start, build(Apps.ML), build(Apps.TT))
 }
 
 class MainActivity : ComponentActivity() {
@@ -334,69 +343,79 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
     var month by remember { mutableStateOf(YearMonth.now()) }
     var tick by remember { mutableIntStateOf(0) }
     var snap by remember { mutableStateOf<Snap?>(null) }
+    var selApp by remember { mutableStateOf(Apps.ML) } // aplikasi yang dipilih di Statistik / Riwayat / Peringkat
     val loggedIn = mode == "user"
-    var lb by remember { mutableStateOf<List<LbRow>?>(null) }
-    var me by remember { mutableStateOf<MyStats?>(null) }
-    var celebrate by remember { mutableStateOf<Int?>(null) }
+    var lb by remember { mutableStateOf<Map<String, List<LbRow>>>(emptyMap()) }
+    var me by remember { mutableStateOf<Map<String, MyStats>>(emptyMap()) }
+    var celebrate by remember { mutableStateOf<Pair<PlayApp, Int>?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val icon = remember {
-        try { ctx.packageManager.getApplicationIcon(Tracker.PKG).toBitmap(160, 160).asImageBitmap() }
-        catch (e: Exception) { null }
+    val iconMl = remember {
+        try { Apps.icon(ctx, Apps.ML)?.toBitmap(160, 160)?.asImageBitmap() } catch (e: Exception) { null }
+    }
+    val iconTt = remember {
+        try { Apps.icon(ctx, Apps.TT)?.toBitmap(160, 160)?.asImageBitmap() } catch (e: Exception) { null }
     }
 
     LaunchedEffect(Unit) { while (true) { delay(15_000); tick++ } }
-    LaunchedEffect(nav, tab, weekStart, month, tick) {
-        snap = withContext(Dispatchers.IO) { Tracker.sync(ctx); load(ctx, nav, tab, weekStart, month) }
+    LaunchedEffect(nav, tab, weekStart, month, tick, selApp) {
+        snap = withContext(Dispatchers.IO) { Tracker.sync(ctx); load(ctx, nav, tab, weekStart, month, selApp) }
     }
 
-    // Leaderboard + profil online: dikirim/diambil tiap ~1 menit
+    // Leaderboard + profil online (ML dan TikTok): dikirim/diambil tiap ~1 menit
     LaunchedEffect(tick / 4, mode, refreshKey) {
         val res = withContext(Dispatchers.IO) {
             if (loggedIn) { try { Cloud.pushDays(ctx) } catch (e: Exception) { } }
-            val l = try { Cloud.leaderboard() } catch (e: Exception) { null }
-            val m = if (loggedIn) { try { Cloud.myStats(ctx) } catch (e: Exception) { null } } else null
+            val l = Apps.ALL.mapNotNull { a ->
+                try { a.key to Cloud.leaderboard(a) } catch (e: Exception) { null }
+            }.toMap()
+            val m = if (loggedIn) Apps.ALL.mapNotNull { a ->
+                try { a.key to Cloud.myStats(ctx, a) } catch (e: Exception) { null }
+            }.toMap() else emptyMap()
             try { StreakWidget.refresh(ctx) } catch (e: Exception) { }
             Pair(l, m)
         }
-        if (res.first != null) lb = res.first
-        if (!loggedIn) me = null else if (res.second != null) me = res.second
+        if (res.first.isNotEmpty()) lb = lb + res.first
+        me = if (!loggedIn) emptyMap() else me + res.second
         if (loggedIn && Cloud.expired(ctx)) { Cloud.logout(ctx); onMode("none"); return@LaunchedEffect }
-        val st = res.second
-        if (st != null) {
-            val p = ctx.getSharedPreferences("online", Context.MODE_PRIVATE)
-            val last = p.getInt("celebrated", 0)
+        val p = ctx.getSharedPreferences("online", Context.MODE_PRIVATE)
+        for (a in Apps.ALL) {
+            val st = res.second[a.key] ?: continue
+            val ck = a.prefix + "celebrated"
+            val last = p.getInt(ck, 0)
             if (st.streak < last) {
-                p.edit().putInt("celebrated", if (st.streak >= 3) st.streak else 0).apply()
+                p.edit().putInt(ck, if (st.streak >= 3) st.streak else 0).apply()
             } else if (st.streak >= 3 && st.streak > last) {
-                p.edit().putInt("celebrated", st.streak).apply()
-                celebrate = st.streak
+                p.edit().putInt(ck, st.streak).apply()
+                celebrate = a to st.streak
             }
         }
     }
 
-    val onRestore: () -> Unit = {
+    val onRestore: (PlayApp) -> Unit = { app ->
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { try { Cloud.restore(ctx) } catch (e: Exception) { false } }
-            Toast.makeText(ctx, if (ok) "Api dipulihkan!" else "Gagal memulihkan api", Toast.LENGTH_SHORT).show()
+            val ok = withContext(Dispatchers.IO) { try { Cloud.restore(ctx, app) } catch (e: Exception) { false } }
+            Toast.makeText(ctx, if (ok) "Api ${app.name} dipulihkan!" else "Gagal memulihkan api ${app.name}", Toast.LENGTH_SHORT).show()
             refreshKey++
         }
     }
 
-    BackHandler(enabled = page != 0) { page = if (page == 2) 1 else 0 }
+    BackHandler(enabled = page != 0) { page = 0 }
 
     ProvideTextStyle(TextStyle(color = Color.White, shadow = Shadow(Color(0xAAA78BFA), Offset.Zero, 14f))) {
     Box(Modifier.fillMaxSize()) {
-        celebrate?.let { n -> StreakCelebrate(n) { celebrate = null } }
+        celebrate?.let { c -> StreakCelebrate(c.second, c.first) { celebrate = null } }
         Image(painterResource(R.drawable.bg_ungu), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x220B0720), Color(0xDD0B0720)))))
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val s = snap
-                if (page == 1) ExploreScreen(onBack = { page = 0 }, onOpen = { page = it })
-                else if (page == 2) HdStatusScreen(onBack = { page = 1 })
+                if (page == 1) ExploreScreen(onBack = { page = 0 })
                 else if (nav == 3) AlarmScreen()
-                else if (nav == 4) LeaderboardScreen(lb, me, loggedIn, onRefresh = { refreshKey++ })
+                else if (nav == 4) LeaderboardScreen(
+                    selApp, { selApp = it }, lb[selApp.key], me[selApp.key], loggedIn,
+                    onRefresh = { refreshKey++ }
+                )
                 else if (nav == 5) ProfileScreen(
                     me, loggedIn, onRestore,
                     onAuth = { Cloud.setMode(ctx, "none"); onMode("none") },
@@ -405,12 +424,14 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
                 )
                 else if (s != null) when (nav) {
                     0 -> Home(
-                        s, tick, icon, onStat = { tab = it; nav = 1 }, onAll = { nav = 2 },
+                        s, iconMl, iconTt,
+                        onStat = { t -> selApp = Apps.ML; tab = t; nav = 1 },
+                        onAll = { a -> selApp = a; nav = 2 },
                         lb = lb, me = me, loggedIn = loggedIn, onRestore = onRestore,
                         onExplore = { page = 1 }
                     )
-                    1 -> Stats(s, tab, { tab = it }, weekStart, { weekStart = it }, month, { month = it })
-                    else -> History(s, icon)
+                    1 -> Stats(s, selApp, { selApp = it }, tab, { tab = it }, weekStart, { weekStart = it }, month, { month = it })
+                    else -> History(s, selApp, { selApp = it }, if (selApp.isMl) iconMl else iconTt)
                 }
             }
             NavigationBar(containerColor = Color(0xEE120A2E)) {
@@ -456,18 +477,63 @@ fun Title() {
     Column(Modifier.padding(top = 8.dp)) {
         Text("Lexiaa", fontSize = 54.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
             fontWeight = FontWeight.Bold, style = glow)
-        Text("Time ML", fontSize = 40.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
+        Text("Time", fontSize = 40.sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
             fontWeight = FontWeight.Bold, style = glow)
-        Text("— Track Your ML Playtime —", fontSize = 13.sp, color = SOFT, fontStyle = FontStyle.Italic)
-        Spacer(Modifier.height(70.dp))
+        Text("— Track Your PlayTime —", fontSize = 13.sp, color = SOFT, fontStyle = FontStyle.Italic)
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+/** Kartu "Playtime Hari Ini" satu aplikasi. */
+@Composable
+private fun TodayCard(app: PlayApp, a: AppSnap, icon: ImageBitmap?) {
+    Glass(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                IconLabel(IcKind.Game, "Playtime Hari Ini ${if (app.isMl) "ML" else "TikTok"}")
+                Text(fmt(a.today), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 14f, span = 700f, ms = 2400))
+                Text("≈ ${a.today / 60_000} menit", fontSize = 13.sp, color = SOFT)
+                if (a.playing) Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiveDot(); Spacer(Modifier.width(6.dp))
+                    Text(if (app.isMl) "Lagi main ML..." else "Lagi nonton TikTok...", fontSize = 13.sp, color = GREEN)
+                }
+            }
+            if (icon != null) Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
+        }
+    }
+}
+
+/** Kartu "Aktivitas Terakhir" satu aplikasi. */
+@Composable
+private fun LastCard(app: PlayApp, a: AppSnap, icon: ImageBitmap?, onAll: () -> Unit) {
+    Glass(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconLabel(
+                IcKind.Clock, "Aktivitas Terakhir ${if (app.isMl) "ML" else "TikTok"}", Modifier.weight(1f),
+                color = Color(0xFFF3E8FF), bold = true
+            )
+            TextButton(onClick = onAll) { Text("Lihat Semua ›") }
+        }
+        val l = a.last
+        if (l == null) Text(if (app.isMl) "Belum ada sesi main tercatat." else "Belum ada sesi TikTok tercatat.", color = SOFT)
+        else Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(app.verb, fontWeight = FontWeight.Bold)
+                val day = if (l.first == LocalDate.now()) "Hari ini" else l.first.format(sFmt)
+                Text("$day, ${hm(l.second)} – ${hm(l.third)}", fontSize = 13.sp, color = SOFT)
+            }
+            Text(fmtShort(l.third - l.second), fontWeight = FontWeight.Bold)
+        }
     }
 }
 
 @Composable
 fun Home(
-    s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: () -> Unit,
-    lb: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRestore: () -> Unit,
-    onExplore: () -> Unit
+    s: Snap, iconMl: ImageBitmap?, iconTt: ImageBitmap?,
+    onStat: (Int) -> Unit, onAll: (PlayApp) -> Unit,
+    lb: Map<String, List<LbRow>>, me: Map<String, MyStats>, loggedIn: Boolean,
+    onRestore: (PlayApp) -> Unit, onExplore: () -> Unit
 ) {
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -485,75 +551,53 @@ fun Home(
                 Button(onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Buka Pengaturan") }
             }
         }
-        item { Spotlight(lb?.firstOrNull(), lb != null) }
-        if (loggedIn) item { StreakCard(me, onRestore) }
+        // Juara 1: ML di kiri, TikTok di kanan
         item {
-            Glass(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        IconLabel(IcKind.Game, "Playtime Hari Ini")
-                        Text(fmt(s.today), fontSize = 26.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 14f, span = 700f, ms = 2400))
-                        Text("≈ ${s.today / 60_000} menit", fontSize = 13.sp, color = SOFT)
-                        if (s.playing) Row(verticalAlignment = Alignment.CenterVertically) {
-                            LiveDot(); Spacer(Modifier.width(6.dp))
-                            Text("Lagi main ML...", fontSize = 13.sp, color = GREEN)
-                        }
-                    }
-                    if (icon != null) Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)))
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Apps.ALL.forEach { app ->
+                    val rows = lb[app.key]
+                    Spotlight(rows?.firstOrNull(), rows != null, app, Modifier.weight(1f).fillMaxHeight())
                 }
             }
         }
+        // Api streak: ML (oranye) lalu TikTok (biru)
+        if (loggedIn) {
+            Apps.ALL.forEach { app ->
+                item { StreakCard(me[app.key], { onRestore(app) }, app) }
+            }
+        }
+        item { TodayCard(Apps.ML, s.ml, iconMl) }
+        item { TodayCard(Apps.TT, s.tt, iconTt) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Glass(Modifier.weight(1f)) {
                     IconLabel(IcKind.Cal, "Total Perminggu", fontSize = 13.sp)
-                    Text(fmt(s.week), fontSize = 18.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 10f, span = 500f))
+                    Text(fmt(s.ml.week), fontSize = 18.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 10f, span = 500f))
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { onStat(0) }) { Text("Lihat Detail", fontSize = 12.sp) }
                 }
                 Glass(Modifier.weight(1f)) {
                     IconLabel(IcKind.Cal, "Total 1 Bulan", fontSize = 13.sp)
-                    Text(fmt(s.month), fontSize = 18.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 10f, span = 500f))
+                    Text(fmt(s.ml.month), fontSize = 18.sp, fontWeight = FontWeight.Bold, style = shimmerStyle(blur = 10f, span = 500f))
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = { onStat(1) }) { Text("Lihat Detail", fontSize = 12.sp) }
                 }
             }
         }
-        item {
-            Glass(Modifier.fillMaxWidth()) {
-                Text("✦  “Main secukupnya, jangan sampai lupa waktu, ya!”", fontStyle = FontStyle.Italic, color = SOFT)
-            }
-        }
-        item {
-            Glass(Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconLabel(IcKind.Clock, "Aktivitas Terakhir", Modifier.weight(1f), color = Color(0xFFF3E8FF), bold = true)
-                    TextButton(onClick = onAll) { Text("Lihat Semua ›") }
-                }
-                val l = s.last
-                if (l == null) Text("Belum ada sesi main tercatat.", color = SOFT)
-                else Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (icon != null) Image(icon, null, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        Text("Main ML", fontWeight = FontWeight.Bold)
-                        val day = if (l.first == LocalDate.now()) "Hari ini" else l.first.format(sFmt)
-                        Text("$day, ${hm(l.second)} – ${hm(l.third)}", fontSize = 13.sp, color = SOFT)
-                    }
-                    Text(fmtShort(l.third - l.second), fontWeight = FontWeight.Bold)
-                }
-            }
-        }
+        item { LastCard(Apps.ML, s.ml, iconMl) { onAll(Apps.ML) } }
+        item { LastCard(Apps.TT, s.tt, iconTt) { onAll(Apps.TT) } }
     }
 }
 
 @Composable
 fun Stats(
-    s: Snap, tab: Int, onTab: (Int) -> Unit,
+    s: Snap, app: PlayApp, onApp: (PlayApp) -> Unit, tab: Int, onTab: (Int) -> Unit,
     weekStart: LocalDate, onWeek: (LocalDate) -> Unit,
     month: YearMonth, onMonth: (YearMonth) -> Unit
 ) {
     val today = LocalDate.now()
-    val valid = s.days.mapNotNull { it.second }
+    val days = s.of(app).days
+    val valid = days.mapNotNull { it.second }
     val total = valid.sum()
     val avg = if (valid.isEmpty()) 0L else total / valid.size
     val best = valid.maxOrNull() ?: 0L
@@ -565,12 +609,13 @@ fun Stats(
     } else month.format(mFmt).replaceFirstChar { it.uppercase() }
 
     Column(Modifier.fillMaxSize()) {
+        AppSwitch(app, onApp, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
         TabRow(selectedTabIndex = tab, containerColor = Color.Transparent, contentColor = Color.White) {
             Tab(selected = tab == 0, onClick = { onTab(0) }, text = { Text("Mingguan") })
             Tab(selected = tab == 1, onClick = { onTab(1) }, text = { Text("Bulanan") })
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text("Dihitung sejak ${s.start.format(startFmt)}", fontSize = 12.sp, color = SOFT) }
+            item { Text("Statistik ${app.name} · dihitung sejak ${s.start.format(startFmt)}", fontSize = 12.sp, color = SOFT) }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
@@ -591,7 +636,7 @@ fun Stats(
                     Text("Hari terlama: ${fmt(best)}")
                 }
             }
-            items(s.days.filter { tab == 0 || it.second != null }) { (date, ms) ->
+            items(days.filter { tab == 0 || it.second != null }) { (date, ms) ->
                 Glass(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(date.format(dFmt), Modifier.weight(1f), fontWeight = if (date == today) FontWeight.Bold else FontWeight.Normal)
@@ -604,11 +649,13 @@ fun Stats(
 }
 
 @Composable
-fun History(s: Snap, icon: ImageBitmap?) {
+fun History(s: Snap, app: PlayApp, onApp: (PlayApp) -> Unit, icon: ImageBitmap?) {
+    val hist = s.of(app).hist
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Riwayat", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        if (s.hist.isEmpty()) item { Text("Belum ada riwayat main.", color = SOFT) }
-        items(s.hist) { h ->
+        item { AppSwitch(app, onApp) }
+        if (hist.isEmpty()) item { Text("Belum ada riwayat ${app.name}.", color = SOFT) }
+        items(hist) { h ->
             Glass(Modifier.fillMaxWidth()) {
                 Row {
                     Text(h.date.format(dFmt), Modifier.weight(1f), fontWeight = FontWeight.Bold)

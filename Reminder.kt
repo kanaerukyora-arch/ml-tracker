@@ -15,12 +15,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Pengingat api streak: notifikasi harian (default 20:00) kalau kamu belum main ML 30 menit
- * dan apimu masih menyala. Pakai dering khusus res/raw/streak_reminder.wav.
+ * Pengingat api streak: notifikasi harian (default 20:00) kalau target belum tercapai
+ * (ML 30 menit, TikTok 60 menit) dan apimu masih menyala. Tiap aplikasi punya notifikasi sendiri. Pakai dering khusus res/raw/streak_reminder.wav.
  */
 object StreakReminder {
     const val CHANNEL = "streak_reminder_v1"
-    const val GOAL_MS = 30 * 60_000L
+    const val GOAL_MS = 30 * 60_000L // target ML (dipertahankan); target tiap app ada di PlayApp.goalMs
     private const val NOTIF_ID = 5151
     private const val REQ = 7001
 
@@ -77,7 +77,7 @@ object StreakReminder {
         nm.createNotificationChannel(ch)
     }
 
-    private fun show(c: Context, title: String, text: String) {
+    private fun show(c: Context, title: String, text: String, id: Int = NOTIF_ID) {
         val nm = c.getSystemService(NotificationManager::class.java)
         ensureChannel(c, nm)
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return
@@ -96,21 +96,24 @@ object StreakReminder {
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        nm.notify(NOTIF_ID, n)
+        nm.notify(id, n)
     }
 
-    /** Dipanggil saat jam pengingat. Hanya bunyi kalau login, api masih nyala, dan target belum tercapai. */
+    /** Dipanggil saat jam pengingat. Per app: hanya bunyi kalau login, api masih nyala, dan target belum tercapai. */
     fun maybeNotify(c: Context) {
         if (!enabled(c) || Cloud.mode(c) != "user") return
-        val streak = Cloud.cachedStreak(c)
-        if (streak <= 0) return
-        val ms = try { Tracker.dayMillis(c, LocalDate.now()) } catch (e: Exception) { 0L }
-        if (ms >= GOAL_MS) return
-        val remain = ((GOAL_MS - ms + 59_999L) / 60_000L).coerceAtLeast(1L)
-        show(
-            c, "Api $streak harimu terancam padam!",
-            "Main ML $remain menit lagi hari ini biar api streak-mu tetap nyala."
-        )
+        Apps.ALL.forEachIndexed { i, app ->
+            val streak = Cloud.cachedStreak(c, app)
+            if (streak <= 0) return@forEachIndexed
+            val ms = try { Tracker.dayMillis(c, LocalDate.now(), app) } catch (e: Exception) { 0L }
+            if (ms >= app.goalMs) return@forEachIndexed
+            val remain = ((app.goalMs - ms + 59_999L) / 60_000L).coerceAtLeast(1L)
+            show(
+                c, "Api ${app.name} $streak harimu terancam padam!",
+                "${app.verb} $remain menit lagi hari ini biar api streak-mu tetap nyala.",
+                NOTIF_ID + i
+            )
+        }
     }
 
     /** Tombol "Tes notifikasi" di Profil. */

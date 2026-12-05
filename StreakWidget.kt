@@ -32,13 +32,13 @@ import java.time.LocalDate
  */
 class StreakWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        push(context, appWidgetManager, appWidgetIds)
+        push(context, appWidgetManager, appWidgetIds, Apps.ML)
     }
 
     override fun onAppWidgetOptionsChanged(
         context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle?
     ) {
-        push(context, appWidgetManager, intArrayOf(appWidgetId))
+        push(context, appWidgetManager, intArrayOf(appWidgetId), Apps.ML)
     }
 
     companion object {
@@ -58,8 +58,10 @@ class StreakWidget : AppWidgetProvider() {
         /** Segarkan semua widget yang terpasang (dipanggil dari app dan worker). */
         fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, StreakWidget::class.java))
-            if (ids.isNotEmpty()) push(ctx, mgr, ids)
+            val ml = mgr.getAppWidgetIds(ComponentName(ctx, StreakWidget::class.java))
+            if (ml.isNotEmpty()) push(ctx, mgr, ml, Apps.ML)
+            val tt = mgr.getAppWidgetIds(ComponentName(ctx, TikTokWidget::class.java))
+            if (tt.isNotEmpty()) push(ctx, mgr, tt, Apps.TT)
         }
 
         private class Out(val bmp: Bitmap, val badge: Bitmap?, val alive: Boolean)
@@ -83,15 +85,15 @@ class StreakWidget : AppWidgetProvider() {
             return intArrayOf(padX.toInt(), padY.toInt(), padX.toInt(), padY.toInt())
         }
 
-        private fun push(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-            val out = try { render(ctx) } catch (e: Exception) { return }
+        internal fun push(ctx: Context, mgr: AppWidgetManager, ids: IntArray, app: PlayApp) {
+            val out = try { render(ctx, app) } catch (e: Exception) { return }
             val bmp = out.bmp
             val open = PendingIntent.getActivity(
                 ctx, 0, Intent(ctx, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
             for (id in ids) {
-                val rv = RemoteViews(ctx.packageName, R.layout.widget_layout)
+                val rv = RemoteViews(ctx.packageName, if (app.isMl) R.layout.widget_layout else R.layout.widget_layout_tt)
                 rv.setImageViewBitmap(R.id.widget_img, bmp)
                 rv.setViewVisibility(R.id.widget_flame, if (out.alive) View.VISIBLE else View.GONE)
                 if (out.badge != null) {
@@ -130,7 +132,7 @@ class StreakWidget : AppWidgetProvider() {
         }
 
         /** Lencana jumlah api: bitmap kecil terpisah yang ditaruh DI ATAS lapisan api bergerak. */
-        private fun renderBadge(streak: Int, alive: Boolean): Bitmap {
+        private fun renderBadge(streak: Int, alive: Boolean, app: PlayApp): Bitmap {
             val sz = 144
             val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
@@ -142,8 +144,8 @@ class StreakWidget : AppWidgetProvider() {
             cv.drawCircle(c, c, r, p)
             p.style = Paint.Style.STROKE
             p.strokeWidth = 4f
-            p.color = if (alive) 0xFFFFB020.toInt() else GRAY
-            if (alive) p.setShadowLayer(14f, 0f, 0f, 0xFFFF7A00.toInt())
+            p.color = if (!alive) GRAY else if (app.isMl) 0xFFFFB020.toInt() else 0xFF38BDF8.toInt()
+            if (alive) p.setShadowLayer(14f, 0f, 0f, if (app.isMl) 0xFFFF7A00.toInt() else 0xFF0EA5E9.toInt())
             cv.drawCircle(c, c, r, p)
             val black = Typeface.create("sans-serif-black", Typeface.NORMAL)
             val num = "$streak"
@@ -152,17 +154,17 @@ class StreakWidget : AppWidgetProvider() {
             return bmp
         }
 
-        private fun render(ctx: Context): Out {
+        private fun render(ctx: Context, app: PlayApp): Out {
             val today = LocalDate.now()
-            val todayMs = Tracker.dayMillis(ctx, today)
-            val weekMs = (0..6).sumOf { Tracker.dayMillis(ctx, monday(today).plusDays(it.toLong())) }
-            val monthMs = (1..today.dayOfMonth).sumOf { Tracker.dayMillis(ctx, today.withDayOfMonth(it)) }
+            val todayMs = Tracker.dayMillis(ctx, today, app)
+            val weekMs = (0..6).sumOf { Tracker.dayMillis(ctx, monday(today).plusDays(it.toLong()), app) }
+            val monthMs = (1..today.dayOfMonth).sumOf { Tracker.dayMillis(ctx, today.withDayOfMonth(it), app) }
 
-            val goal = StreakReminder.GOAL_MS
+            val goal = app.goalMs
             val logged = Cloud.mode(ctx) == "user"
             val localOk = todayMs >= goal
-            // streak terakhir dari server; kalau hari ini baru mencapai 30 menit dan belum tersinkron, +1 sementara
-            val streak = if (!logged) 0 else Cloud.cachedStreak(ctx) + (if (localOk && !Cloud.cachedTodayOk(ctx)) 1 else 0)
+            // streak terakhir dari server; kalau hari ini baru mencapai target dan belum tersinkron, +1 sementara
+            val streak = if (!logged) 0 else Cloud.cachedStreak(ctx, app) + (if (localOk && !Cloud.cachedTodayOk(ctx, app)) 1 else 0)
             val alive = logged && streak > 0
             val remain = ((goal - todayMs + 59_999L) / 60_000L).coerceAtLeast(1L)
 
@@ -202,6 +204,12 @@ class StreakWidget : AppWidgetProvider() {
 
             val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val black = Typeface.create("sans-serif-black", Typeface.NORMAL)
+
+            // ===== Penanda aplikasi (di kanan tulisan "Hari Ini") =====
+            val tagCol = if (app.isMl) 0xFFFFC46B.toInt() else 0xFF7DD3FC.toInt()
+            val tag = app.label
+            val tagSize = fit(tag, 40f, 330f, bold)
+            txt(cv, tag, 1440f, 275f, tagSize, tagCol, bold, Paint.Align.RIGHT, tagCol, 10f, 0.08f)
 
             // ===== Hari ini (besar) =====
             val big = fmtShort(todayMs)
@@ -274,7 +282,20 @@ class StreakWidget : AppWidgetProvider() {
             )
 
             cv.restore()
-            return Out(bmp, if (logged) renderBadge(streak, alive) else null, alive)
+            return Out(bmp, if (logged) renderBadge(streak, alive, app) else null, alive)
         }
+    }
+}
+
+/** Widget TikTok: sama dengan widget ML tapi api biru dan angka TikTok (target 60 menit). */
+class TikTokWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        StreakWidget.push(context, appWidgetManager, appWidgetIds, Apps.TT)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle?
+    ) {
+        StreakWidget.push(context, appWidgetManager, intArrayOf(appWidgetId), Apps.TT)
     }
 }

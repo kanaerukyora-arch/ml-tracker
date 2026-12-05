@@ -18,6 +18,9 @@
 
     <queries>
         <package android:name="com.mobile.legends" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.zhiliaoapp.musically.go" />
         <package android:name="com.miui.securitycenter" />
         <package android:name="com.whatsapp" />
     </queries>
@@ -61,13 +64,22 @@
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
 
-        <receiver android:name=".StreakWidget" android:exported="false">
+        <receiver android:name=".StreakWidget" android:exported="false" android:label="Lexiaa Time · ML">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
+        </receiver>
+
+        <receiver android:name=".TikTokWidget" android:exported="false" android:label="Lexiaa Time · TikTok">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_tt" />
         </receiver>
 
         <receiver android:name=".BootReceiver" android:exported="true">

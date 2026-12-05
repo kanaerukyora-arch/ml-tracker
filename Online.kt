@@ -150,26 +150,38 @@ object Cloud {
         return rpcRaw(name, body, tok)
     }
 
-    /** Kirim jam main 9 hari terakhir. Hanya yang berubah (per menit) yang dikirim. */
+    /** Param p_app hanya dikirim untuk app selain ML: server default-nya 'ml', jadi panggilan ML tetap kompatibel. */
+    private fun withApp(o: JSONObject, app: PlayApp): JSONObject {
+        if (!app.isMl) o.put("p_app", app.key)
+        return o
+    }
+
+    /** Kirim jam main 9 hari terakhir, per aplikasi. Hanya yang berubah (per menit) yang dikirim. */
     fun pushDays(c: Context) {
         if (mode(c) != "user") return
+        for (app in Apps.ALL) {
+            try { pushApp(c, app) } catch (e: Exception) { /* satu app gagal tidak boleh menghalangi yang lain */ }
+        }
+    }
+
+    private fun pushApp(c: Context, app: PlayApp) {
         val p = prefs(c)
         val today = LocalDate.now()
         for (i in 0..8) {
             val d = today.minusDays(i.toLong())
-            val ms = Tracker.dayMillis(c, d)
+            val ms = Tracker.dayMillis(c, d, app)
             if (ms <= 0L) continue
-            val key = "pushed_$d"
+            val key = "${app.prefix}pushed_$d"
             val minutes = ms / 60_000L
             if (p.getLong(key, -1L) == minutes) continue
-            rpc(c, "upload_day", JSONObject().put("p_day", d.toString()).put("p_millis", ms))
+            rpc(c, "upload_day", withApp(JSONObject().put("p_day", d.toString()).put("p_millis", ms), app))
             p.edit().putLong(key, minutes).apply()
         }
     }
 
     /** Boleh dipanggil tanpa login (guest). */
-    fun leaderboard(): List<LbRow> {
-        val raw = rpcRaw("leaderboard", JSONObject().put("p_limit", 50), null)
+    fun leaderboard(app: PlayApp = Apps.ML): List<LbRow> {
+        val raw = rpcRaw("leaderboard", withApp(JSONObject().put("p_limit", 50), app), null)
         val a = JSONArray(raw)
         return (0 until a.length()).map {
             val o = a.getJSONObject(it)
@@ -181,18 +193,19 @@ object Cloud {
     }
 
     /** Streak terakhir yang diketahui (dipakai widget dan pengingat tanpa perlu internet). */
-    fun cachedStreak(c: Context): Int = prefs(c).getInt("w_streak", 0)
+    fun cachedStreak(c: Context, app: PlayApp = Apps.ML): Int = prefs(c).getInt("${app.prefix}w_streak", 0)
 
     /** Apakah server terakhir bilang hari INI sudah 30 menit (hanya berlaku di tanggal yang sama). */
-    fun cachedTodayOk(c: Context): Boolean =
-        prefs(c).getBoolean("w_ok", false) && prefs(c).getString("w_date", "") == LocalDate.now().toString()
+    fun cachedTodayOk(c: Context, app: PlayApp = Apps.ML): Boolean =
+        prefs(c).getBoolean("${app.prefix}w_ok", false) &&
+            prefs(c).getString("${app.prefix}w_date", "") == LocalDate.now().toString()
 
-    fun myStats(c: Context): MyStats {
-        val o = JSONObject(rpc(c, "my_stats", JSONObject()))
+    fun myStats(c: Context, app: PlayApp = Apps.ML): MyStats {
+        val o = JSONObject(rpc(c, "my_stats", withApp(JSONObject(), app)))
         prefs(c).edit()
-            .putInt("w_streak", o.optInt("streak"))
-            .putBoolean("w_ok", o.optBoolean("today_ok"))
-            .putString("w_date", LocalDate.now().toString())
+            .putInt("${app.prefix}w_streak", o.optInt("streak"))
+            .putBoolean("${app.prefix}w_ok", o.optBoolean("today_ok"))
+            .putString("${app.prefix}w_date", LocalDate.now().toString())
             .apply()
         return MyStats(
             o.optString("display_name"), o.optString("username"),
@@ -203,5 +216,6 @@ object Cloud {
         )
     }
 
-    fun restore(c: Context): Boolean = rpc(c, "restore_streak", JSONObject()).trim() == "true"
+    fun restore(c: Context, app: PlayApp = Apps.ML): Boolean =
+        rpc(c, "restore_streak", withApp(JSONObject(), app)).trim() == "true"
 }
