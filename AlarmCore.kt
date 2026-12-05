@@ -20,7 +20,7 @@ import java.time.ZoneId
 
 /**
  * days = bitmask hari: bit0 = Senin ... bit6 = Minggu. 0 = sekali saja.
- * tone = "b0".."b10" (dering bawaan apk) atau "u:<uri>" (mp3 pilihan sendiri).
+ * tone = "b0".."b13" (dering bawaan apk) atau "u:<uri>" (mp3 pilihan sendiri).
  */
 data class AlarmItem(
     val id: Int,
@@ -194,7 +194,8 @@ object AlarmSound {
     val names = listOf(
         "Digital Beep", "Sirene", "Bel Klasik", "Pulse Cepat", "Melodi Pagi",
         "Alarm Kebakaran (Keras)", "Sirene Polisi (Keras)", "Air Raid (Keras)",
-        "Weker Palu (Keras)", "Klakson Darurat (Keras)", "Anti Tidur (Paling Berisik)"
+        "Weker Palu (Keras)", "Klakson Darurat (Keras)", "Anti Tidur (Paling Berisik)",
+        "Pecah Gendang (Bar-bar)", "Gempa Bumi (Bar-bar)", "Kiamat (Paling Bar-bar)"
     )
     private const val SR = 22050
     private var preview: MediaPlayer? = null
@@ -270,10 +271,24 @@ object AlarmSound {
         // Klakson darurat: dua nada sumbang berat
         9 -> cat(rep(3, cat(seg2(520.0, 550.0, 500), sil(200))), sil(400))
         // Paling berisik: beep sumbang tinggi beruntun + yelp
-        else -> cat(
+        10 -> cat(
             rep(8, cat(seg2(2400.0, 3200.0, 80), sil(40))),
             rep(2, cat(seg(700.0, 2200.0, 250), seg(2200.0, 700.0, 250))),
             sil(150)
+        )
+        // Pecah gendang: dua nada sumbang tinggi ganti-gantian super cepat
+        11 -> cat(rep(25, cat(seg2(1900.0, 2050.0, 40), seg2(2900.0, 3100.0, 40))), sil(100))
+        // Gempa bumi: sapuan sangat lebar rendah-tinggi + rentetan beep 3 kHz
+        12 -> cat(
+            rep(4, cat(seg(300.0, 3000.0, 150), seg(3000.0, 300.0, 150))),
+            rep(10, cat(seg2(3200.0, 3350.0, 50), sil(30))),
+            sil(100)
+        )
+        // Kiamat: rendah sumbang vs tinggi sumbang bergantian, ditutup sapuan panjang
+        else -> cat(
+            rep(6, cat(seg2(700.0, 740.0, 120), seg2(2600.0, 2750.0, 120))),
+            seg(400.0, 3200.0, 500),
+            sil(100)
         )
     }
 

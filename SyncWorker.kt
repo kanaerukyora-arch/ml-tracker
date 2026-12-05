@@ -5,7 +5,11 @@ import androidx.work.*
 import java.util.concurrent.TimeUnit
 
 class SyncWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
-    override fun doWork(): Result { Tracker.sync(applicationContext); return Result.success() }
+    override fun doWork(): Result {
+        Tracker.sync(applicationContext)
+        try { Cloud.pushDays(applicationContext) } catch (e: Exception) { }
+        return Result.success()
+    }
 
     companion object {
         fun schedule(ctx: Context) {

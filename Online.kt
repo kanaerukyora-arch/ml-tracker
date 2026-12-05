@@ -1,0 +1,195 @@
+package com.mltracker
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+
+class CloudException(msg: String) : Exception(msg)
+
+data class LbRow(
+    val rank: Int, val name: String, val username: String,
+    val todayMs: Long, val weekMs: Long, val monthMs: Long
+)
+
+data class MyStats(
+    val name: String, val username: String,
+    val todayMs: Long, val weekMs: Long, val monthMs: Long,
+    val rank: Int?, val streak: Int, val todayOk: Boolean,
+    val restoresLeft: Int, val canRestore: Boolean
+)
+
+/**
+ * Klien Supabase tanpa library tambahan (HttpURLConnection + org.json).
+ * Semua fungsi di sini BLOCKING: panggil dari Dispatchers.IO.
+ * mode: "none" (belum pilih) | "guest" | "user".
+ */
+object Cloud {
+    private const val BASE = "https://aouwwdudxxgcmfveoxvv.supabase.co"
+    private const val KEY = "sb_publishable_DIc5N8Ga3PsH08n4HtGkdw_EIXnrHca"
+
+    // Supabase minta format email, jadi username diubah jadi email internal (tidak ada email yang dikirim).
+    private const val EMAIL_DOMAIN = "gmail.com"
+    private fun email(u: String) = "mlt.${u.lowercase()}@$EMAIL_DOMAIN"
+
+    private fun prefs(c: Context) = c.getSharedPreferences("online", Context.MODE_PRIVATE)
+
+    fun mode(c: Context): String = prefs(c).getString("mode", "none") ?: "none"
+    fun setMode(c: Context, m: String) { prefs(c).edit().putString("mode", m).apply() }
+    fun expired(c: Context): Boolean = prefs(c).getBoolean("dead", false)
+    fun logout(c: Context) { prefs(c).edit().clear().apply() }
+
+    // ---------- HTTP ----------
+    private fun http(method: String, path: String, body: String?, token: String?): Pair<Int, String> {
+        try {
+            val conn = URL(BASE + path).openConnection() as HttpURLConnection
+            conn.requestMethod = method
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 15_000
+            conn.setRequestProperty("apikey", KEY)
+            if (token != null) conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.setRequestProperty("Accept", "application/json")
+            if (body != null) {
+                conn.doOutput = true
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            }
+            val code = conn.responseCode
+            val stream = if (code >= 400) conn.errorStream else conn.inputStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            conn.disconnect()
+            return Pair(code, text)
+        } catch (e: IOException) {
+            throw CloudException("Tidak ada koneksi internet")
+        }
+    }
+
+    private fun friendly(raw: String): String {
+        val m = try {
+            val j = JSONObject(raw)
+            j.optString("msg").ifBlank { j.optString("error_description") }
+                .ifBlank { j.optString("message") }.ifBlank { j.optString("error") }
+        } catch (e: Exception) {
+            raw
+        }
+        val l = m.lowercase()
+        return when {
+            "invalid login" in l -> "Username atau password salah"
+            "already" in l && "registered" in l -> "Username sudah dipakai"
+            "database error" in l -> "Gagal membuat akun. Username/nama tidak valid atau sudah dipakai"
+            "email" in l && "invalid" in l -> "Gagal daftar: server menolak format akun internal"
+            m.isBlank() -> "Terjadi kesalahan, coba lagi"
+            else -> m.take(120)
+        }
+    }
+
+    // ---------- Sesi ----------
+    private fun saveSession(c: Context, j: JSONObject) {
+        val exp = System.currentTimeMillis() + j.optLong("expires_in", 3600L) * 1000L
+        prefs(c).edit()
+            .putString("access", j.getString("access_token"))
+            .putString("refresh", j.getString("refresh_token"))
+            .putLong("exp", exp)
+            .putBoolean("dead", false)
+            .apply()
+    }
+
+    @Synchronized
+    private fun accessToken(c: Context): String? {
+        val p = prefs(c)
+        val tok = p.getString("access", null) ?: return null
+        if (System.currentTimeMillis() < p.getLong("exp", 0L) - 60_000L) return tok
+        val rt = p.getString("refresh", null) ?: return null
+        val r = http(
+            "POST", "/auth/v1/token?grant_type=refresh_token",
+            JSONObject().put("refresh_token", rt).toString(), null
+        )
+        if (r.first in 200..299) {
+            saveSession(c, JSONObject(r.second))
+            return p.getString("access", null)
+        }
+        if (r.first == 400 || r.first == 401 || r.first == 403) p.edit().putBoolean("dead", true).apply()
+        return null
+    }
+
+    // ---------- Akun ----------
+    fun signUp(c: Context, username: String, display: String, password: String) {
+        val u = username.trim().lowercase()
+        val ok = rpcRaw("username_available", JSONObject().put("u", u), null)
+        if (ok.trim() != "true") throw CloudException("Username sudah dipakai")
+        val body = JSONObject()
+            .put("email", email(u))
+            .put("password", password)
+            .put("data", JSONObject().put("username", u).put("display_name", display.trim()))
+        val r = http("POST", "/auth/v1/signup", body.toString(), null)
+        if (r.first !in 200..299) throw CloudException(friendly(r.second))
+        login(c, u, password)
+    }
+
+    fun login(c: Context, username: String, password: String) {
+        val u = username.trim().lowercase()
+        val body = JSONObject().put("email", email(u)).put("password", password)
+        val r = http("POST", "/auth/v1/token?grant_type=password", body.toString(), null)
+        if (r.first !in 200..299) throw CloudException(friendly(r.second))
+        saveSession(c, JSONObject(r.second))
+        prefs(c).edit().putString("mode", "user").putString("username", u).apply()
+    }
+
+    // ---------- RPC ----------
+    private fun rpcRaw(name: String, body: JSONObject, token: String?): String {
+        val r = http("POST", "/rest/v1/rpc/$name", body.toString(), token)
+        if (r.first !in 200..299) throw CloudException(friendly(r.second))
+        return r.second
+    }
+
+    private fun rpc(c: Context, name: String, body: JSONObject): String {
+        val tok = accessToken(c) ?: throw CloudException("Sesi habis, login lagi")
+        return rpcRaw(name, body, tok)
+    }
+
+    /** Kirim jam main 9 hari terakhir. Hanya yang berubah (per menit) yang dikirim. */
+    fun pushDays(c: Context) {
+        if (mode(c) != "user") return
+        val p = prefs(c)
+        val today = LocalDate.now()
+        for (i in 0..8) {
+            val d = today.minusDays(i.toLong())
+            val ms = Tracker.dayMillis(c, d)
+            if (ms <= 0L) continue
+            val key = "pushed_$d"
+            val minutes = ms / 60_000L
+            if (p.getLong(key, -1L) == minutes) continue
+            rpc(c, "upload_day", JSONObject().put("p_day", d.toString()).put("p_millis", ms))
+            p.edit().putLong(key, minutes).apply()
+        }
+    }
+
+    /** Boleh dipanggil tanpa login (guest). */
+    fun leaderboard(): List<LbRow> {
+        val raw = rpcRaw("leaderboard", JSONObject().put("p_limit", 50), null)
+        val a = JSONArray(raw)
+        return (0 until a.length()).map {
+            val o = a.getJSONObject(it)
+            LbRow(
+                o.optInt("rank"), o.optString("display_name"), o.optString("username"),
+                o.optLong("today_ms"), o.optLong("week_ms"), o.optLong("month_ms")
+            )
+        }
+    }
+
+    fun myStats(c: Context): MyStats {
+        val o = JSONObject(rpc(c, "my_stats", JSONObject()))
+        return MyStats(
+            o.optString("display_name"), o.optString("username"),
+            o.optLong("today_ms"), o.optLong("week_ms"), o.optLong("month_ms"),
+            if (o.isNull("rank")) null else o.optInt("rank"),
+            o.optInt("streak"), o.optBoolean("today_ok"),
+            o.optInt("restores_left"), o.optBoolean("can_restore")
+        )
+    }
+
+    fun restore(c: Context): Boolean = rpc(c, "restore_streak", JSONObject()).trim() == "true"
+}

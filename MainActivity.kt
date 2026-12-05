@@ -3,6 +3,7 @@ package com.mltracker
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.Instant
@@ -155,8 +157,11 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0720), contentColor = Color.White) {
                     var splash by remember { mutableStateOf(true) }
                     LaunchedEffect(Unit) { delay(1500); splash = false }
+                    val appCtx = LocalContext.current
+                    var mode by remember { mutableStateOf(Cloud.mode(appCtx)) }
                     Box(Modifier.fillMaxSize()) {
-                        Screen()
+                        if (mode == "none") AuthScreen(onDone = { mode = it })
+                        else Screen(mode = mode, onMode = { mode = it })
                         AnimatedVisibility(visible = splash, exit = fadeOut(tween(600))) { Splash() }
                     }
                 }
@@ -180,7 +185,7 @@ fun Splash() {
     }
 }
 
-enum class IcKind { Home, Chart, Clock, Cal, Game, Alarm }
+enum class IcKind { Home, Chart, Clock, Cal, Game, Alarm, Trophy, User }
 
 /** Icon garis neon (digambar sendiri, tanpa emoji) dengan efek glow. */
 @Composable
@@ -228,6 +233,33 @@ fun Ic(kind: IcKind, sz: Dp = 20.dp, tint: Color = Color(0xFFE9D5FF)) {
                     drawLine(c, Offset(12f * u, 13.5f * u), Offset(14.5f * u, 15f * u), sw, StrokeCap.Round)
                     drawLine(c, Offset(3.5f * u, 6f * u), Offset(6.5f * u, 3.5f * u), sw, StrokeCap.Round)
                     drawLine(c, Offset(20.5f * u, 6f * u), Offset(17.5f * u, 3.5f * u), sw, StrokeCap.Round)
+                }
+                IcKind.Trophy -> {
+                    val cup = Path().apply {
+                        moveTo(7f * u, 4f * u); lineTo(17f * u, 4f * u); lineTo(17f * u, 10f * u)
+                        quadraticBezierTo(17f * u, 14.5f * u, 12f * u, 14.5f * u)
+                        quadraticBezierTo(7f * u, 14.5f * u, 7f * u, 10f * u); close()
+                    }
+                    val hl = Path().apply {
+                        moveTo(7f * u, 6f * u); lineTo(4.5f * u, 6f * u); lineTo(4.5f * u, 8.5f * u); lineTo(7f * u, 9.5f * u)
+                    }
+                    val hr = Path().apply {
+                        moveTo(17f * u, 6f * u); lineTo(19.5f * u, 6f * u); lineTo(19.5f * u, 8.5f * u); lineTo(17f * u, 9.5f * u)
+                    }
+                    drawPath(cup, c, style = st)
+                    drawPath(hl, c, style = st)
+                    drawPath(hr, c, style = st)
+                    drawLine(c, Offset(12f * u, 14.5f * u), Offset(12f * u, 18f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(8f * u, 20f * u), Offset(16f * u, 20f * u), sw, StrokeCap.Round)
+                }
+                IcKind.User -> {
+                    drawCircle(c, radius = 4f * u, center = Offset(12f * u, 8f * u), style = st)
+                    val body = Path().apply {
+                        moveTo(4.5f * u, 20f * u)
+                        quadraticBezierTo(4.5f * u, 13.5f * u, 12f * u, 13.5f * u)
+                        quadraticBezierTo(19.5f * u, 13.5f * u, 19.5f * u, 20f * u)
+                    }
+                    drawPath(body, c, style = st)
                 }
                 IcKind.Game -> {
                     drawRoundRect(c, topLeft = Offset(2.5f * u, 7f * u), size = Size(19f * u, 11f * u),
@@ -290,7 +322,7 @@ fun Glass(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-fun Screen() {
+fun Screen(mode: String, onMode: (String) -> Unit) {
     val ctx = LocalContext.current
     val today = LocalDate.now()
     var nav by remember { mutableIntStateOf(0) }
@@ -299,6 +331,12 @@ fun Screen() {
     var month by remember { mutableStateOf(YearMonth.now()) }
     var tick by remember { mutableIntStateOf(0) }
     var snap by remember { mutableStateOf<Snap?>(null) }
+    val loggedIn = mode == "user"
+    var lb by remember { mutableStateOf<List<LbRow>?>(null) }
+    var me by remember { mutableStateOf<MyStats?>(null) }
+    var celebrate by remember { mutableStateOf<Int?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     val icon = remember {
         try { ctx.packageManager.getApplicationIcon(Tracker.PKG).toBitmap(160, 160).asImageBitmap() }
         catch (e: Exception) { null }
@@ -309,25 +347,71 @@ fun Screen() {
         snap = withContext(Dispatchers.IO) { Tracker.sync(ctx); load(ctx, nav, tab, weekStart, month) }
     }
 
+    // Leaderboard + profil online: dikirim/diambil tiap ~1 menit
+    LaunchedEffect(tick / 4, mode, refreshKey) {
+        val res = withContext(Dispatchers.IO) {
+            if (loggedIn) { try { Cloud.pushDays(ctx) } catch (e: Exception) { } }
+            val l = try { Cloud.leaderboard() } catch (e: Exception) { null }
+            val m = if (loggedIn) { try { Cloud.myStats(ctx) } catch (e: Exception) { null } } else null
+            Pair(l, m)
+        }
+        if (res.first != null) lb = res.first
+        if (!loggedIn) me = null else if (res.second != null) me = res.second
+        if (loggedIn && Cloud.expired(ctx)) { Cloud.logout(ctx); onMode("none"); return@LaunchedEffect }
+        val st = res.second
+        if (st != null) {
+            val p = ctx.getSharedPreferences("online", Context.MODE_PRIVATE)
+            val last = p.getInt("celebrated", 0)
+            if (st.streak < last) {
+                p.edit().putInt("celebrated", if (st.streak >= 3) st.streak else 0).apply()
+            } else if (st.streak >= 3 && st.streak > last) {
+                p.edit().putInt("celebrated", st.streak).apply()
+                celebrate = st.streak
+            }
+        }
+    }
+
+    val onRestore: () -> Unit = {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { try { Cloud.restore(ctx) } catch (e: Exception) { false } }
+            Toast.makeText(ctx, if (ok) "Api dipulihkan!" else "Gagal memulihkan api", Toast.LENGTH_SHORT).show()
+            refreshKey++
+        }
+    }
+
     ProvideTextStyle(TextStyle(color = Color.White, shadow = Shadow(Color(0xAAA78BFA), Offset.Zero, 14f))) {
     Box(Modifier.fillMaxSize()) {
+        celebrate?.let { n -> StreakCelebrate(n) { celebrate = null } }
         Image(painterResource(R.drawable.bg_ungu), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x220B0720), Color(0xDD0B0720)))))
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val s = snap
                 if (nav == 3) AlarmScreen()
+                else if (nav == 4) LeaderboardScreen(lb, me, loggedIn, onRefresh = { refreshKey++ })
+                else if (nav == 5) ProfileScreen(
+                    me, loggedIn, onRestore,
+                    onAuth = { Cloud.setMode(ctx, "none"); onMode("none") },
+                    onLogout = { Cloud.logout(ctx); onMode("none") },
+                    onRefresh = { refreshKey++ }
+                )
                 else if (s != null) when (nav) {
-                    0 -> Home(s, tick, icon, onStat = { tab = it; nav = 1 }, onAll = { nav = 2 })
+                    0 -> Home(
+                        s, tick, icon, onStat = { tab = it; nav = 1 }, onAll = { nav = 2 },
+                        lb = lb, me = me, loggedIn = loggedIn, onRestore = onRestore
+                    )
                     1 -> Stats(s, tab, { tab = it }, weekStart, { weekStart = it }, month, { month = it })
                     else -> History(s, icon)
                 }
             }
             NavigationBar(containerColor = Color(0xEE120A2E)) {
-                listOf(IcKind.Home to "Beranda", IcKind.Chart to "Statistik", IcKind.Clock to "Riwayat", IcKind.Alarm to "Alarm").forEachIndexed { i, (k, l) ->
+                listOf(
+                    IcKind.Home to "Beranda", IcKind.Chart to "Statistik", IcKind.Clock to "Riwayat",
+                    IcKind.Alarm to "Alarm", IcKind.Trophy to "Peringkat", IcKind.User to "Profil"
+                ).forEachIndexed { i, (k, l) ->
                     NavigationBarItem(
                         selected = nav == i, onClick = { nav = i },
-                        icon = { Ic(k, 24.dp, if (nav == i) Color.White else SOFT) }, label = { Text(l) },
+                        icon = { Ic(k, 24.dp, if (nav == i) Color.White else SOFT) }, label = { Text(l, fontSize = 10.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Color(0xFF4C2A9A),
                             selectedTextColor = Color.White, unselectedTextColor = SOFT
@@ -371,7 +455,10 @@ fun Title() {
 }
 
 @Composable
-fun Home(s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: () -> Unit) {
+fun Home(
+    s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: () -> Unit,
+    lb: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRestore: () -> Unit
+) {
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Clock() }
@@ -383,6 +470,8 @@ fun Home(s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: (
                 Button(onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Buka Pengaturan") }
             }
         }
+        item { Spotlight(lb?.firstOrNull(), lb != null) }
+        if (loggedIn) item { StreakCard(me, onRestore) }
         item {
             Glass(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
