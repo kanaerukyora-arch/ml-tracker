@@ -1,0 +1,127 @@
+package com.mltracker
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.net.Uri
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Pengingat api streak: notifikasi harian (default 20:00) kalau kamu belum main ML 30 menit
+ * dan apimu masih menyala. Pakai dering khusus res/raw/streak_reminder.wav.
+ */
+object StreakReminder {
+    const val CHANNEL = "streak_reminder_v1"
+    const val GOAL_MS = 30 * 60_000L
+    private const val NOTIF_ID = 5151
+    private const val REQ = 7001
+
+    private fun prefs(c: Context) = c.getSharedPreferences("reminder", Context.MODE_PRIVATE)
+
+    fun enabled(c: Context): Boolean = prefs(c).getBoolean("on", true)
+    fun hour(c: Context): Int = prefs(c).getInt("h", 20)
+    fun minute(c: Context): Int = prefs(c).getInt("m", 0)
+
+    fun setEnabled(c: Context, v: Boolean) {
+        prefs(c).edit().putBoolean("on", v).apply()
+        schedule(c)
+    }
+
+    fun setTime(c: Context, h: Int, m: Int) {
+        prefs(c).edit().putInt("h", h).putInt("m", m).apply()
+        schedule(c)
+    }
+
+    private fun pending(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, REQ, Intent(c, ReminderReceiver::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    /** Pasang (atau batalkan) alarm pengingat berikutnya. Aman dipanggil berkali-kali. */
+    fun schedule(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        if (!enabled(c)) {
+            am.cancel(pending(c))
+            return
+        }
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        var t = LocalDate.now().atTime(hour(c), minute(c)).atZone(zone).toInstant().toEpochMilli()
+        if (t <= now + 60_000L) {
+            t = LocalDate.now().plusDays(1).atTime(hour(c), minute(c)).atZone(zone).toInstant().toEpochMilli()
+        }
+        try {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pending(c))
+        } catch (e: SecurityException) { }
+    }
+
+    private fun ensureChannel(c: Context, nm: NotificationManager) {
+        if (nm.getNotificationChannel(CHANNEL) != null) return
+        val ch = NotificationChannel(CHANNEL, "Pengingat api streak", NotificationManager.IMPORTANCE_HIGH)
+        ch.description = "Ingatkan main ML 30 menit biar api streak tidak padam"
+        val aa = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        ch.setSound(Uri.parse("android.resource://${c.packageName}/${R.raw.streak_reminder}"), aa)
+        ch.enableVibration(true)
+        ch.vibrationPattern = longArrayOf(0, 250, 150, 250)
+        nm.createNotificationChannel(ch)
+    }
+
+    private fun show(c: Context, title: String, text: String) {
+        val nm = c.getSystemService(NotificationManager::class.java)
+        ensureChannel(c, nm)
+        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return
+        val open = PendingIntent.getActivity(
+            c, 5,
+            Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val n = NotificationCompat.Builder(c, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        nm.notify(NOTIF_ID, n)
+    }
+
+    /** Dipanggil saat jam pengingat. Hanya bunyi kalau login, api masih nyala, dan target belum tercapai. */
+    fun maybeNotify(c: Context) {
+        if (!enabled(c) || Cloud.mode(c) != "user") return
+        val streak = Cloud.cachedStreak(c)
+        if (streak <= 0) return
+        val ms = try { Tracker.dayMillis(c, LocalDate.now()) } catch (e: Exception) { 0L }
+        if (ms >= GOAL_MS) return
+        val remain = ((GOAL_MS - ms + 59_999L) / 60_000L).coerceAtLeast(1L)
+        show(
+            c, "Api $streak harimu terancam padam!",
+            "Main ML $remain menit lagi hari ini biar api streak-mu tetap nyala."
+        )
+    }
+
+    /** Tombol "Tes notifikasi" di Profil. */
+    fun test(c: Context) {
+        show(c, "Tes pengingat Lexiaa Time", "Begini bunyi dan tampilan notifikasi pengingat api streak.")
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        StreakReminder.schedule(ctx) // jadwalkan besok dulu
+        try { StreakReminder.maybeNotify(ctx) } catch (e: Exception) { }
+    }
+}

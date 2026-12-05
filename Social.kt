@@ -1,6 +1,18 @@
 package com.mltracker
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -203,6 +215,68 @@ fun StreakCelebrate(n: Int, onClose: () -> Unit) {
     }
 }
 
+// ====================== PENGINGAT API ======================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReminderCard() {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(StreakReminder.enabled(ctx)) }
+    var h by remember { mutableIntStateOf(StreakReminder.hour(ctx)) }
+    var m by remember { mutableIntStateOf(StreakReminder.minute(ctx)) }
+    var editing by remember { mutableStateOf(false) }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    fun needPerm(): Boolean = Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    LaunchedEffect(Unit) {
+        if (on && needPerm()) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    Glass(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Pengingat api streak", fontWeight = FontWeight.Bold)
+                Text(
+                    "Notifikasi jam %02d:%02d kalau kamu belum main 30 menit".format(h, m),
+                    fontSize = 12.sp, color = SOFT
+                )
+            }
+            Switch(checked = on, onCheckedChange = { v ->
+                on = v
+                StreakReminder.setEnabled(ctx, v)
+                if (v && needPerm()) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            })
+        }
+        Row {
+            TextButton(onClick = { editing = true }) { Text("Ubah jam") }
+            TextButton(onClick = { StreakReminder.test(ctx) }) { Text("Tes notifikasi") }
+        }
+    }
+
+    if (editing) {
+        val ts = rememberTimePickerState(h, m, true)
+        Dialog(onDismissRequest = { editing = false }) {
+            Glass(Modifier.fillMaxWidth()) {
+                Text("Jam pengingat", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimeInput(state = ts) }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { editing = false }, modifier = Modifier.weight(1f)) { Text("Batal") }
+                    Button(onClick = {
+                        h = ts.hour
+                        m = ts.minute
+                        StreakReminder.setTime(ctx, h, m)
+                        editing = false
+                    }, modifier = Modifier.weight(1f)) { Text("Simpan") }
+                }
+            }
+        }
+    }
+}
+
 // ====================== SPOTLIGHT JUARA 1 ======================
 
 @Composable
@@ -374,6 +448,7 @@ fun ProfileScreen(
                 }
             }
             item { StreakCard(me, onRestore) }
+            item { ReminderCard() }
             item {
                 OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Keluar") }
             }

@@ -152,6 +152,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SyncWorker.schedule(this)
+        StreakReminder.schedule(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8B5CF6))) {
                 Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0720), contentColor = Color.White) {
@@ -353,6 +354,7 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
             if (loggedIn) { try { Cloud.pushDays(ctx) } catch (e: Exception) { } }
             val l = try { Cloud.leaderboard() } catch (e: Exception) { null }
             val m = if (loggedIn) { try { Cloud.myStats(ctx) } catch (e: Exception) { null } } else null
+            try { StreakWidget.refresh(ctx) } catch (e: Exception) { }
             Pair(l, m)
         }
         if (res.first != null) lb = res.first
@@ -465,7 +467,7 @@ fun Home(
         item { Title() }
         if (!s.granted) item {
             Glass(Modifier.fillMaxWidth()) {
-                Text("Izin Usage Access belum aktif. Aktifkan untuk \"ML Time Tracker\".")
+                Text("Izin Usage Access belum aktif. Aktifkan untuk \"Lexiaa Time\".")
                 Spacer(Modifier.height(8.dp))
                 Button(onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Buka Pengaturan") }
             }

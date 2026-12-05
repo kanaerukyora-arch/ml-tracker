@@ -8,6 +8,7 @@ class SyncWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         Tracker.sync(applicationContext)
         try { Cloud.pushDays(applicationContext) } catch (e: Exception) { }
+        try { StreakWidget.refresh(applicationContext) } catch (e: Exception) { }
         return Result.success()
     }
 
