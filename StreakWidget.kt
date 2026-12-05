@@ -182,7 +182,7 @@ class StreakWidget : AppWidgetProvider() {
             val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
             val c = sz / 2f
-            val r = 46f
+            val r = 54f
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             p.style = Paint.Style.FILL
             p.color = 0xEB140A32.toInt()
@@ -190,11 +190,11 @@ class StreakWidget : AppWidgetProvider() {
             p.style = Paint.Style.STROKE
             p.strokeWidth = 4f
             p.color = if (!alive) GRAY else if (app.isMl) 0xFFFFB020.toInt() else 0xFF38BDF8.toInt()
-            if (alive) p.setShadowLayer(14f, 0f, 0f, if (app.isMl) 0xFFFF7A00.toInt() else 0xFF0EA5E9.toInt())
+            if (alive) p.setShadowLayer(11f, 0f, 0f, if (app.isMl) 0xFFFF7A00.toInt() else 0xFF0EA5E9.toInt())
             cv.drawCircle(c, c, r, p)
             val black = Typeface.create("sans-serif-black", Typeface.NORMAL)
             val num = "$streak"
-            val ns = fit(num, 56f, 66f, black)
+            val ns = fit(num, 64f, 78f, black)
             txt(cv, num, c, c + ns * 0.35f, ns, if (alive) 0xFFFFFFFF.toInt() else 0xCCFFFFFF.toInt(), black, Paint.Align.CENTER)
             return bmp
         }
@@ -249,61 +249,68 @@ class StreakWidget : AppWidgetProvider() {
             value(s.weekMs, 530f)
             value(s.monthMs, 680f)
 
-            // ===== Chip status di bawah panel: AMAN / PERINGATAN =====
-            val msg: String
+            // ===== Chip status tepat di bawah api: AMAN / PERINGATAN (2 baris) =====
+            val line1: String
+            val line2: String?
             val col: Int
             val icon: Int // 0 tanpa ikon, 1 centang, 2 tanda seru
             if (!s.logged) {
-                msg = "LOGIN BUAT API STREAK"; col = SOFT; icon = 0
+                line1 = "LOGIN BUAT API STREAK"; line2 = null; col = SOFT; icon = 0
             } else if (s.alive && s.localOk) {
-                msg = "AMAN \u2022 ${s.streak} HARI"; col = GREEN; icon = 1
+                line1 = "AMAN"; line2 = "${s.streak} hari api"; col = GREEN; icon = 1
             } else if (s.alive) {
-                msg = "PERINGATAN \u2022 KURANG ${s.remain} MENIT"; col = AMBER; icon = 2
+                line1 = "PERINGATAN"; line2 = "Kurang ${s.remain} menit"; col = AMBER; icon = 2
             } else {
-                msg = "PERINGATAN \u2022 API PADAM"; col = RED; icon = 2
+                line1 = "PERINGATAN"; line2 = "Api padam"; col = RED; icon = 2
             }
-            val ts = fit(msg, 34f, 620f, bold)
-            val mp = Paint(Paint.ANTI_ALIAS_FLAG)
-            mp.typeface = bold
-            mp.textSize = ts
-            mp.letterSpacing = 0.05f
-            val tw = mp.measureText(msg)
-            val textX = if (icon == 0) 24f else 74f
-            val cw = tw + textX + 30f
-            val cx0 = 415f + ox - cw / 2f
-            val cy0 = 820f
-            val cy1 = 886f
+            // lebar chip = lebar kotak api, tengahnya sejajar dengan api
+            val cw = 360f
+            val cx0 = (FX + FW / 2f) + ox - cw / 2f
+            val cy0 = 812f
+            val cy1 = 896f
             val chip = RectF(cx0, cy0, cx0 + cw, cy1)
             val cp = Paint(Paint.ANTI_ALIAS_FLAG)
             cp.style = Paint.Style.FILL
-            cp.color = (col and 0x00FFFFFF) or 0x40000000
-            cv.drawRoundRect(chip, 33f, 33f, cp)
+            cp.color = 0xD0120A2E.toInt()            // dasar gelap supaya kebaca di atas wallpaper apa pun
+            cv.drawRoundRect(chip, 38f, 38f, cp)
+            cp.color = (col and 0x00FFFFFF) or 0x30000000
+            cv.drawRoundRect(chip, 38f, 38f, cp)
             cp.style = Paint.Style.STROKE
             cp.strokeWidth = 4f
             cp.color = col
             cp.setShadowLayer(12f, 0f, 0f, col)
-            cv.drawRoundRect(chip, 33f, 33f, cp)
+            cv.drawRoundRect(chip, 38f, 38f, cp)
             cp.clearShadowLayer()
             val midY = (cy0 + cy1) / 2f
             if (icon != 0) {
-                val ix = cx0 + 40f
-                cp.strokeWidth = 3.5f
-                cv.drawCircle(ix, midY, 16f, cp)
+                val ix = cx0 + 48f
+                cp.strokeWidth = 4f
+                cv.drawCircle(ix, midY, 20f, cp)
                 if (icon == 1) {
                     val ck = Path()
-                    ck.moveTo(ix - 8f, midY + 1f)
-                    ck.lineTo(ix - 2f, midY + 7f)
-                    ck.lineTo(ix + 9f, midY - 7f)
+                    ck.moveTo(ix - 10f, midY + 1f)
+                    ck.lineTo(ix - 3f, midY + 8f)
+                    ck.lineTo(ix + 11f, midY - 8f)
                     cp.strokeCap = Paint.Cap.ROUND
                     cp.strokeJoin = Paint.Join.ROUND
                     cv.drawPath(ck, cp)
                 } else {
                     cp.style = Paint.Style.FILL
-                    cv.drawRect(ix - 2f, midY - 9f, ix + 2f, midY + 2f, cp)
-                    cv.drawCircle(ix, midY + 8f, 2.8f, cp)
+                    cv.drawRect(ix - 2.4f, midY - 11f, ix + 2.4f, midY + 3f, cp)
+                    cv.drawCircle(ix, midY + 10f, 3.2f, cp)
                 }
             }
-            txt(cv, msg, cx0 + textX, midY + ts * 0.35f, ts, col, bold, Paint.Align.LEFT, 0, 0f, 0.05f)
+            if (line2 == null) {
+                val ts = fit(line1, 34f, cw - 50f, bold)
+                txt(cv, line1, cx0 + cw / 2f, midY + ts * 0.35f, ts, col, bold, Paint.Align.CENTER, 0, 0f, 0.04f)
+            } else {
+                val tx = cx0 + 92f
+                val room = cw - 92f - 24f
+                val t1 = fit(line1, 38f, room, bold)
+                val t2 = fit(line2, 30f, room, bold)
+                txt(cv, line1, tx, cy0 + 38f, t1, col, bold, Paint.Align.LEFT, 0, 0f, 0.06f)
+                txt(cv, line2, tx, cy0 + 72f, t2, 0xFFF3EEFF.toInt(), bold, Paint.Align.LEFT)
+            }
         }
     }
 }
