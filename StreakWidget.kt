@@ -62,7 +62,7 @@ class StreakWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) push(ctx, mgr, ids)
         }
 
-        private class Out(val bmp: Bitmap, val alive: Boolean)
+        private class Out(val bmp: Bitmap, val badge: Bitmap?, val alive: Boolean)
 
         /**
          * Padding kotak widget supaya area gambar selalu rasio 2:1 (tidak gepeng/melar).
@@ -94,6 +94,12 @@ class StreakWidget : AppWidgetProvider() {
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_layout)
                 rv.setImageViewBitmap(R.id.widget_img, bmp)
                 rv.setViewVisibility(R.id.widget_flame, if (out.alive) View.VISIBLE else View.GONE)
+                if (out.badge != null) {
+                    rv.setViewVisibility(R.id.widget_badge, View.VISIBLE)
+                    rv.setImageViewBitmap(R.id.widget_badge, out.badge)
+                } else {
+                    rv.setViewVisibility(R.id.widget_badge, View.GONE)
+                }
                 val pad = boxPadding(ctx, mgr, id)
                 if (pad != null) rv.setViewPadding(R.id.widget_box, pad[0], pad[1], pad[2], pad[3])
                 rv.setOnClickPendingIntent(R.id.widget_root, open)
@@ -121,6 +127,29 @@ class StreakWidget : AppWidgetProvider() {
             if (spacing != 0f) p.letterSpacing = spacing
             if (glow != 0) p.setShadowLayer(glowR, 0f, 0f, glow)
             cv.drawText(s, x, y, p)
+        }
+
+        /** Lencana jumlah api: bitmap kecil terpisah yang ditaruh DI ATAS lapisan api bergerak. */
+        private fun renderBadge(streak: Int, alive: Boolean): Bitmap {
+            val sz = 144
+            val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+            val cv = Canvas(bmp)
+            val c = sz / 2f
+            val r = 42f
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.style = Paint.Style.FILL
+            p.color = 0xEB140A32.toInt()
+            cv.drawCircle(c, c, r, p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 4f
+            p.color = if (alive) 0xFFFFB020.toInt() else GRAY
+            if (alive) p.setShadowLayer(14f, 0f, 0f, 0xFFFF7A00.toInt())
+            cv.drawCircle(c, c, r, p)
+            val black = Typeface.create("sans-serif-black", Typeface.NORMAL)
+            val num = "$streak"
+            val ns = fit(num, 52f, 62f, black)
+            txt(cv, num, c, c + ns * 0.35f, ns, if (alive) 0xFFFFFFFF.toInt() else 0xCCFFFFFF.toInt(), black, Paint.Align.CENTER)
+            return bmp
         }
 
         private fun render(ctx: Context): Out {
@@ -185,26 +214,6 @@ class StreakWidget : AppWidgetProvider() {
             val mo = fmtShort(monthMs)
             txt(cv, mo, 1125f, 782f, fit(mo, 84f, 420f, black), LAVENDER, black, Paint.Align.LEFT, GLOW, 10f)
 
-            // ===== Lencana jumlah api =====
-            if (logged) {
-                val bx = 548f
-                val bcy = 398f
-                val br = 50f
-                val ring = if (alive) 0xFFFFB020.toInt() else GRAY
-                val p = Paint(Paint.ANTI_ALIAS_FLAG)
-                p.style = Paint.Style.FILL
-                p.color = 0xEB140A32.toInt()
-                cv.drawCircle(bx, bcy, br, p)
-                p.style = Paint.Style.STROKE
-                p.strokeWidth = 5f
-                p.color = ring
-                if (alive) p.setShadowLayer(18f, 0f, 0f, 0xFFFF7A00.toInt())
-                cv.drawCircle(bx, bcy, br, p)
-                val num = "$streak"
-                val ns = fit(num, 62f, 76f, black)
-                txt(cv, num, bx, bcy + ns * 0.35f, ns, if (alive) 0xFFFFFFFF.toInt() else 0xCCFFFFFF.toInt(), black, Paint.Align.CENTER)
-            }
-
             // ===== Chip status: AMAN / PERINGATAN =====
             val msg: String
             val col: Int
@@ -265,7 +274,7 @@ class StreakWidget : AppWidgetProvider() {
             )
 
             cv.restore()
-            return Out(bmp, alive)
+            return Out(bmp, if (logged) renderBadge(streak, alive) else null, alive)
         }
     }
 }
