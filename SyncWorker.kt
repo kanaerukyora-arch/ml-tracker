@@ -17,6 +17,19 @@ class SyncWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
             val req = PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS).build()
             WorkManager.getInstance(ctx)
                 .enqueueUniquePeriodicWork("ml_sync", ExistingPeriodicWorkPolicy.KEEP, req)
+            // angka & status widget disegarkan lebih sering (lokal saja, tanpa internet)
+            val wreq = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(15, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(ctx)
+                .enqueueUniquePeriodicWork("widget_refresh", ExistingPeriodicWorkPolicy.KEEP, wreq)
         }
+    }
+}
+
+/** Segarkan angka & status widget tiap 15 menit (cuma baca data lokal, hemat baterai). */
+class WidgetRefreshWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
+    override fun doWork(): Result {
+        try { Tracker.sync(applicationContext) } catch (e: Exception) { }
+        try { StreakWidget.refresh(applicationContext) } catch (e: Exception) { }
+        return Result.success()
     }
 }
