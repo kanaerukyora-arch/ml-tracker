@@ -2,11 +2,13 @@ package com.mltracker
 
 import android.Manifest
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.widget.Toast
@@ -49,6 +51,34 @@ private fun toneText(a: AlarmItem): String =
     if (a.tone.startsWith("u:")) (a.toneName.ifBlank { "MP3 pilihan" })
     else AlarmSound.names.getOrElse(a.tone.drop(1).toIntOrNull() ?: 0) { AlarmSound.names[0] }
 
+private fun isBatteryOk(ctx: Context): Boolean =
+    (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+
+private fun openAppInfo(ctx: Context) {
+    try {
+        ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+    } catch (e: Exception) { }
+}
+
+private fun openBattery(ctx: Context) {
+    try {
+        ctx.startActivity(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}"))
+        )
+    } catch (e: Exception) { openAppInfo(ctx) }
+}
+
+/** Layar Autostart khusus Xiaomi / Poco (MIUI & HyperOS). Gagal -> info aplikasi biasa. */
+private fun openAutostart(ctx: Context) {
+    try {
+        ctx.startActivity(
+            Intent().setComponent(
+                ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+            )
+        )
+    } catch (e: Exception) { openAppInfo(ctx) }
+}
+
 private fun displayName(ctx: Context, uri: Uri): String {
     val n = try {
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -68,6 +98,9 @@ fun AlarmScreen() {
     var isNew by remember { mutableStateOf(false) }
     var needNotif by remember { mutableStateOf(false) }
     var needFull by remember { mutableStateOf(false) }
+    var batteryOk by remember { mutableStateOf(true) }
+    val uiPrefs = remember { ctx.getSharedPreferences("alarm_ui", Context.MODE_PRIVATE) }
+    var setupDone by remember { mutableStateOf(uiPrefs.getBoolean("setup_done", false)) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -77,6 +110,7 @@ fun AlarmScreen() {
         ) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         while (true) {
             if (editing == null) list = AlarmStore.all(ctx)
+            batteryOk = isBatteryOk(ctx)
             needNotif = !NotificationManagerCompat.from(ctx).areNotificationsEnabled()
             needFull = Build.VERSION.SDK_INT >= 34 &&
                 !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
@@ -113,6 +147,10 @@ fun AlarmScreen() {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Alarm", Modifier.weight(1f), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = {
+                    AlarmScheduler.scheduleTest(ctx)
+                    Toast.makeText(ctx, "Tes: alarm bunyi 10 detik lagi. Kunci layar sekarang.", Toast.LENGTH_LONG).show()
+                }) { Text("Tes") }
                 Button(onClick = {
                     val now = LocalTime.now()
                     editing = AlarmItem(AlarmStore.nextId(ctx), now.hour, now.minute)
@@ -143,7 +181,45 @@ fun AlarmScreen() {
                 }) { Text("Buka Pengaturan") }
             }
         }
+        if (!setupDone) item {
+            Glass(Modifier.fillMaxWidth()) {
+                Text("Biar alarm pasti bunyi (sekali setup)", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "HP Xiaomi/Poco suka mematikan app di background. Lakukan 3 langkah ini sekali saja.",
+                    fontSize = 13.sp, color = SOFT
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    if (batteryOk) "Baterai: tanpa batasan (sudah beres)" else "Baterai: masih dibatasi",
+                    fontSize = 13.sp, color = if (batteryOk) GREEN else Color(0xFFFBBF24)
+                )
+                OutlinedButton(onClick = { openBattery(ctx) }, enabled = !batteryOk, modifier = Modifier.fillMaxWidth()) {
+                    Text("1. Matikan pembatas baterai")
+                }
+                OutlinedButton(onClick = { openAutostart(ctx) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("2. Buka Autostart, nyalakan app ini")
+                }
+                OutlinedButton(onClick = {
+                    AlarmScheduler.scheduleTest(ctx)
+                    Toast.makeText(ctx, "Tes: alarm bunyi 10 detik lagi. Kunci layar sekarang.", Toast.LENGTH_LONG).show()
+                }, modifier = Modifier.fillMaxWidth()) { Text("3. Tes alarm 10 detik") }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Tips: di Recent apps, tahan kartu app ini lalu tekan ikon gembok. Jangan force stop app.",
+                    fontSize = 12.sp, color = SOFT
+                )
+                TextButton(onClick = {
+                    uiPrefs.edit().putBoolean("setup_done", true).apply(); setupDone = true
+                }) { Text("Sudah beres, sembunyikan") }
+            }
+        }
         if (list.isEmpty()) item { Text("Belum ada alarm. Tekan + Tambah.", color = SOFT) }
+        if (setupDone) item {
+            TextButton(onClick = {
+                uiPrefs.edit().putBoolean("setup_done", false).apply(); setupDone = false
+            }) { Text("Panduan setup alarm", color = SOFT) }
+        }
         items(list, key = { it.id }) { a ->
             Glass(Modifier.fillMaxWidth().clickable { editing = a; isNew = false }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

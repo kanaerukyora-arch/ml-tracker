@@ -12,8 +12,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <queries><package android:name="com.mobile.legends" /></queries>
+    <queries>
+        <package android:name="com.mobile.legends" />
+        <package android:name="com.miui.securitycenter" />
+    </queries>
     <application
         android:label="ML Time Tracker"
         android:icon="@mipmap/ic_launcher"

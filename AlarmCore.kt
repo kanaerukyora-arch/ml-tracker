@@ -15,6 +15,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -60,9 +61,24 @@ object AlarmStore {
         prefs(c).edit().putString("list", arr.toString()).commit()
     }
 
-    fun get(c: Context, id: Int): AlarmItem? = all(c).firstOrNull { it.id == id }
+    /** id 0 = alarm tes (tidak disimpan di daftar). Pakai dering milik alarm aktif pertama. */
+    const val TEST_ID = 0
+
+    fun get(c: Context, id: Int): AlarmItem? {
+        val l = all(c)
+        if (id == TEST_ID) {
+            val now = LocalTime.now()
+            return AlarmItem(
+                TEST_ID, now.hour, now.minute, label = "Tes alarm",
+                tone = l.firstOrNull { it.enabled }?.tone ?: "b0",
+                toneName = l.firstOrNull { it.enabled }?.toneName ?: "", snooze = 1
+            )
+        }
+        return l.firstOrNull { it.id == id }
+    }
 
     fun save(c: Context, a: AlarmItem) {
+        if (a.id == TEST_ID) return
         write(c, all(c).filter { it.id != a.id } + a)
     }
 
@@ -116,6 +132,11 @@ object AlarmScheduler {
         return t
     }
 
+    /** Tes: bunyi 10 detik lagi. */
+    fun scheduleTest(ctx: Context) {
+        setClock(ctx, System.currentTimeMillis() + 10_000L, op(ctx, AlarmStore.TEST_ID, AlarmStore.TEST_ID, false))
+    }
+
     fun snooze(ctx: Context, a: AlarmItem) {
         val t = System.currentTimeMillis() + a.snooze * 60_000L
         setClock(ctx, t, op(ctx, SNOOZE_BASE + a.id, a.id, true))
@@ -150,7 +171,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, -1)
         val snooze = intent.getBooleanExtra(AlarmScheduler.EXTRA_SNOOZE, false)
         val a = AlarmStore.get(ctx, id) ?: return
-        if (!snooze) {
+        if (!snooze && id != AlarmStore.TEST_ID) {
             if (!a.enabled) return
             if (a.days == 0) AlarmStore.save(ctx, a.copy(enabled = false))
             else AlarmScheduler.schedule(ctx, a) // jadwalkan kemunculan berikutnya
