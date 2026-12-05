@@ -4,70 +4,193 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Latar + angka dinamis (digambar oleh StreakWidget.kt) -->
-    <ImageView
-        android:id="@+id/widget_img"
+    <!-- Kotak ini diberi padding dari kode supaya isinya selalu rasio 2:1 -->
+    <FrameLayout
+        android:id="@+id/widget_box"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="Lexiaa Time"
-        android:scaleType="fitXY" />
+        android:layout_height="match_parent">
 
-    <!-- Jam real-time (jam:menit:detik) di dalam pill atas. Posisi diatur dengan bobot (persen) supaya ikut skala gambar. -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:weightSum="100">
-
-        <FrameLayout
+        <!-- Latar + angka dinamis (digambar oleh StreakWidget.kt) -->
+        <ImageView
+            android:id="@+id/widget_img"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="7.2" />
+            android:layout_height="match_parent"
+            android:contentDescription="Lexiaa Time"
+            android:scaleType="fitXY" />
 
+        <!-- Api bergerak: 14 frame bergantian (menimpa api statis di latar), hanya tampil saat api menyala -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="9.9"
-            android:orientation="horizontal"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
             android:weightSum="100">
 
             <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="44" />
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="18.4" />
 
-            <TextClock
-                android:id="@+id/widget_clock"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="49"
-                android:autoSizeMaxTextSize="40sp"
-                android:autoSizeMinTextSize="8sp"
-                android:autoSizeStepGranularity="1sp"
-                android:autoSizeTextType="uniform"
-                android:fontFamily="sans-serif-medium"
-                android:format12Hour="HH:mm:ss"
-                android:format24Hour="HH:mm:ss"
-                android:gravity="start|center_vertical"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.04"
-                android:maxLines="1"
-                android:shadowColor="#CCA78BFA"
-                android:shadowDx="0"
-                android:shadowDy="0"
-                android:shadowRadius="12"
-                android:textColor="#F3EEFF"
-                android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="33"
+                android:orientation="horizontal"
+                android:weightSum="100">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="15" />
+
+                <ViewFlipper
+                    android:id="@+id/widget_flame"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="15"
+                    android:autoStart="true"
+                    android:flipInterval="70">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_00" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_01" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_02" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_03" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_04" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_05" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_06" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_07" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_08" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_09" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_10" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_11" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_12" />
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/flame_13" />
+                </ViewFlipper>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="70" />
+            </LinearLayout>
 
             <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="7" />
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="48.6" />
         </LinearLayout>
 
-        <FrameLayout
+        <!-- Jam real-time (jam:menit:detik) di dalam pill atas -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="82.9" />
-    </LinearLayout>
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="100">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="7.2" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="9.9"
+                android:orientation="horizontal"
+                android:weightSum="100">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="44" />
+
+                <TextClock
+                    android:id="@+id/widget_clock"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="49"
+                    android:autoSizeMaxTextSize="40sp"
+                    android:autoSizeMinTextSize="8sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-medium"
+                    android:format12Hour="HH:mm:ss"
+                    android:format24Hour="HH:mm:ss"
+                    android:gravity="start|center_vertical"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="0.04"
+                    android:maxLines="1"
+                    android:shadowColor="#CCA78BFA"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="12"
+                    android:textColor="#F3EEFF"
+                    android:textStyle="bold" />
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="7" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="82.9" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

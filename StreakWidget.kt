@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -20,6 +21,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Bundle
+import android.view.View
 import android.widget.RemoteViews
 import java.time.LocalDate
 
@@ -60,8 +62,30 @@ class StreakWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) push(ctx, mgr, ids)
         }
 
+        private class Out(val bmp: Bitmap, val alive: Boolean)
+
+        /**
+         * Padding kotak widget supaya area gambar selalu rasio 2:1 (tidak gepeng/melar).
+         * Sisa ruang jadi margin transparan. Jam & api bergerak ikut menyesuaikan karena satu kotak.
+         */
+        private fun boxPadding(ctx: Context, mgr: AppWidgetManager, id: Int): IntArray? {
+            val o = mgr.getAppWidgetOptions(id) ?: return null
+            val portrait = ctx.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            val wDp = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+            val hDp = o.getInt(if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            if (wDp <= 0 || hDp <= 0) return null
+            val d = ctx.resources.displayMetrics.density
+            val w = wDp * d
+            val h = hDp * d
+            val padX: Float
+            val padY: Float
+            if (w / h > 2f) { padX = (w - 2f * h) / 2f; padY = 0f } else { padX = 0f; padY = (h - w / 2f) / 2f }
+            return intArrayOf(padX.toInt(), padY.toInt(), padX.toInt(), padY.toInt())
+        }
+
         private fun push(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-            val bmp = try { render(ctx) } catch (e: Exception) { return }
+            val out = try { render(ctx) } catch (e: Exception) { return }
+            val bmp = out.bmp
             val open = PendingIntent.getActivity(
                 ctx, 0, Intent(ctx, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -69,6 +93,9 @@ class StreakWidget : AppWidgetProvider() {
             for (id in ids) {
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_layout)
                 rv.setImageViewBitmap(R.id.widget_img, bmp)
+                rv.setViewVisibility(R.id.widget_flame, if (out.alive) View.VISIBLE else View.GONE)
+                val pad = boxPadding(ctx, mgr, id)
+                if (pad != null) rv.setViewPadding(R.id.widget_box, pad[0], pad[1], pad[2], pad[3])
                 rv.setOnClickPendingIntent(R.id.widget_root, open)
                 mgr.updateAppWidget(id, rv)
             }
@@ -96,7 +123,7 @@ class StreakWidget : AppWidgetProvider() {
             cv.drawText(s, x, y, p)
         }
 
-        private fun render(ctx: Context): Bitmap {
+        private fun render(ctx: Context): Out {
             val today = LocalDate.now()
             val todayMs = Tracker.dayMillis(ctx, today)
             val weekMs = (0..6).sumOf { Tracker.dayMillis(ctx, monday(today).plusDays(it.toLong())) }
@@ -238,7 +265,7 @@ class StreakWidget : AppWidgetProvider() {
             )
 
             cv.restore()
-            return bmp
+            return Out(bmp, alive)
         }
     }
 }
