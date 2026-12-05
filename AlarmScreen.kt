@@ -261,6 +261,7 @@ fun AlarmEditor(
     var toneName by remember { mutableStateOf(init.toneName) }
     var snooze by remember { mutableIntStateOf(init.snooze) }
     var previewing by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(true) } // true = ketik jam manual, false = jam putar
 
     BackHandler { onClose() }
     DisposableEffect(Unit) { onDispose { AlarmSound.stopPreview() } }
@@ -288,7 +289,16 @@ fun AlarmEditor(
         Text(if (isNew) "Alarm Baru" else "Edit Alarm", fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
         Glass(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = ts) }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (typing) TimeInput(state = ts) else TimePicker(state = ts)
+            }
+            if (typing) Text(
+                "Ketik jam (00-23) dan menit (00-59).", fontSize = 12.sp, color = SOFT,
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(onClick = { typing = !typing }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (typing) "Pakai jam putar" else "Ketik jam manual")
+            }
         }
 
         Glass(Modifier.fillMaxWidth()) {

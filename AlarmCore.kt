@@ -20,7 +20,7 @@ import java.time.ZoneId
 
 /**
  * days = bitmask hari: bit0 = Senin ... bit6 = Minggu. 0 = sekali saja.
- * tone = "b0".."b4" (dering bawaan apk) atau "u:<uri>" (mp3 pilihan sendiri).
+ * tone = "b0".."b10" (dering bawaan apk) atau "u:<uri>" (mp3 pilihan sendiri).
  */
 data class AlarmItem(
     val id: Int,
@@ -191,7 +191,11 @@ class BootReceiver : BroadcastReceiver() {
 
 /** Dering bawaan apk dibuat sendiri (tanpa file audio), disimpan sebagai WAV lalu diputar MediaPlayer. */
 object AlarmSound {
-    val names = listOf("Digital Beep", "Sirene", "Bel Klasik", "Pulse Cepat", "Melodi Pagi")
+    val names = listOf(
+        "Digital Beep", "Sirene", "Bel Klasik", "Pulse Cepat", "Melodi Pagi",
+        "Alarm Kebakaran (Keras)", "Sirene Polisi (Keras)", "Air Raid (Keras)",
+        "Weker Palu (Keras)", "Klakson Darurat (Keras)", "Anti Tidur (Paling Berisik)"
+    )
     private const val SR = 22050
     private var preview: MediaPlayer? = null
 
@@ -213,6 +217,28 @@ object AlarmSound {
         return out
     }
 
+    /** Dua nada sekaligus yang sengaja dibuat sedikit sumbang (beating) supaya menusuk telinga. */
+    private fun seg2(fa: Double, fb: Double, ms: Int, amp: Double = 0.95): ShortArray {
+        val n = SR * ms / 1000
+        val out = ShortArray(n)
+        var pa = 0.0
+        var pb = 0.0
+        val fade = minOf(n / 2, SR / 200)
+        for (i in 0 until n) {
+            pa += fa / SR
+            pb += fb / SR
+            val sa = if (pa % 1.0 < 0.5) 1.0 else -1.0
+            val sb = if (pb % 1.0 < 0.5) 1.0 else -1.0
+            val env = when {
+                fade > 0 && i < fade -> i.toDouble() / fade
+                fade > 0 && i > n - fade -> (n - i).toDouble() / fade
+                else -> 1.0
+            }
+            out[i] = (((sa + sb) / 2.0) * amp * env * 32767).toInt().toShort()
+        }
+        return out
+    }
+
     private fun sil(ms: Int) = ShortArray(SR * ms / 1000)
 
     private fun cat(vararg p: ShortArray): ShortArray {
@@ -229,9 +255,25 @@ object AlarmSound {
         1 -> rep(2, cat(seg(600.0, 1400.0, 700), seg(1400.0, 600.0, 700)))
         2 -> cat(rep(10, cat(seg(880.0, 880.0, 60), seg(740.0, 740.0, 60))), sil(600))
         3 -> cat(rep(12, cat(seg(2200.0, 2200.0, 70), sil(50))), sil(400))
-        else -> cat(
+        4 -> cat(
             seg(523.0, 523.0, 180), seg(659.0, 659.0, 180), seg(784.0, 784.0, 180),
             seg(1047.0, 1047.0, 450), sil(450)
+        )
+        // Alarm kebakaran: 3 beep tajam ~3 kHz (frekuensi paling peka di telinga) + jeda
+        5 -> cat(rep(3, cat(seg2(3000.0, 3150.0, 400), sil(200))), sil(800))
+        // Sirene polisi: yelp cepat naik-turun
+        6 -> cat(rep(10, seg(800.0, 1900.0, 200)), sil(200))
+        // Air raid: raungan panjang dari rendah ke tinggi lalu turun lagi
+        7 -> cat(seg(400.0, 1500.0, 1400), seg(1500.0, 1500.0, 300), seg(1500.0, 400.0, 1400), sil(200))
+        // Weker palu: getar sangat cepat, kasar
+        8 -> cat(rep(30, cat(seg(2000.0, 2000.0, 25), seg(2600.0, 2600.0, 25))), sil(250))
+        // Klakson darurat: dua nada sumbang berat
+        9 -> cat(rep(3, cat(seg2(520.0, 550.0, 500), sil(200))), sil(400))
+        // Paling berisik: beep sumbang tinggi beruntun + yelp
+        else -> cat(
+            rep(8, cat(seg2(2400.0, 3200.0, 80), sil(40))),
+            rep(2, cat(seg(700.0, 2200.0, 250), seg(2200.0, 700.0, 250))),
+            sil(150)
         )
     }
 
