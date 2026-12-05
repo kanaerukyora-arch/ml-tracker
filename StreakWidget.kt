@@ -7,10 +7,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.LinearGradient
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -19,7 +23,11 @@ import android.os.Bundle
 import android.widget.RemoteViews
 import java.time.LocalDate
 
-/** Widget layar utama: api streak + jam main hari ini / minggu / bulan. Digambar sendiri jadi satu gambar. */
+/**
+ * Widget layar utama bertema sakura/bulan ungu.
+ * Latar (res/drawable-nodpi/widget_bg.jpg) + angka dinamis digambar jadi satu gambar.
+ * Jam beserta detik memakai TextClock di widget_layout.xml (berdetik sendiri, real-time).
+ */
 class StreakWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         push(context, appWidgetManager, appWidgetIds)
@@ -32,11 +40,20 @@ class StreakWidget : AppWidgetProvider() {
     }
 
     companion object {
-        private const val W = 720
-        private const val H = 336
-        private val SOFT_I = 0xFFC4B5FD.toInt()
+        private const val W = 1000
+        private const val H = 500
+        // Semua koordinat di bawah memakai ukuran gambar referensi 1774x887, lalu diskala ke 1000x500.
+        private const val K = 1000f / 1774f
 
-        /** Panggil dari mana saja (app terbuka, worker) untuk menyegarkan semua widget yang terpasang. */
+        private const val LAVENDER = 0xFFF3EEFF.toInt()
+        private const val SOFT = 0xFFC4B5FD.toInt()
+        private const val GLOW = 0xFFA78BFA.toInt()
+        private const val GREEN = 0xFF34D399.toInt()
+        private const val AMBER = 0xFFFBBF24.toInt()
+        private const val RED = 0xFFF87171.toInt()
+        private const val GRAY = 0xFF9692AF.toInt()
+
+        /** Segarkan semua widget yang terpasang (dipanggil dari app dan worker). */
         fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
             val ids = mgr.getAppWidgetIds(ComponentName(ctx, StreakWidget::class.java))
@@ -57,9 +74,17 @@ class StreakWidget : AppWidgetProvider() {
             }
         }
 
+        private fun fit(s: String, size: Float, maxW: Float, face: Typeface): Float {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG)
+            p.typeface = face
+            p.textSize = size
+            val w = p.measureText(s)
+            return if (w > maxW) size * maxW / w else size
+        }
+
         private fun txt(
             cv: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, face: Typeface,
-            align: Paint.Align = Paint.Align.LEFT, glow: Int = 0, spacing: Float = 0f
+            align: Paint.Align = Paint.Align.LEFT, glow: Int = 0, glowR: Float = 0f, spacing: Float = 0f
         ) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             p.textSize = size
@@ -67,45 +92,8 @@ class StreakWidget : AppWidgetProvider() {
             p.typeface = face
             p.textAlign = align
             if (spacing != 0f) p.letterSpacing = spacing
-            if (glow != 0) p.setShadowLayer(size * 0.35f, 0f, 0f, glow)
+            if (glow != 0) p.setShadowLayer(glowR, 0f, 0f, glow)
             cv.drawText(s, x, y, p)
-        }
-
-        private fun drawFlame(cv: Canvas, left: Float, top: Float, size: Float, alive: Boolean) {
-            val u = size / 24f
-            fun fx(x: Float) = left + x * u
-            fun fy(y: Float) = top + y * u
-            val outer = Path().apply {
-                moveTo(fx(12f), fy(2f))
-                cubicTo(fx(13f), fy(6.5f), fx(19f), fy(9.5f), fx(19f), fy(15.5f))
-                cubicTo(fx(19f), fy(19.5f), fx(16f), fy(22f), fx(12f), fy(22f))
-                cubicTo(fx(8f), fy(22f), fx(5f), fy(19.5f), fx(5f), fy(15.5f))
-                cubicTo(fx(5f), fy(12.5f), fx(6.8f), fy(10.5f), fx(8f), fy(8.5f))
-                cubicTo(fx(8.6f), fy(10.2f), fx(9.6f), fy(10.8f), fx(10.6f), fy(10.4f))
-                cubicTo(fx(10f), fy(7.5f), fx(10.4f), fy(4.5f), fx(12f), fy(2f))
-                close()
-            }
-            val inner = Path().apply {
-                moveTo(fx(12f), fy(11f))
-                cubicTo(fx(13f), fy(13.5f), fx(16f), fy(14.5f), fx(16f), fy(17.5f))
-                cubicTo(fx(16f), fy(20f), fx(14f), fy(21.5f), fx(12f), fy(21.5f))
-                cubicTo(fx(10f), fy(21.5f), fx(8f), fy(20f), fx(8f), fy(17.5f))
-                cubicTo(fx(8f), fy(15.5f), fx(9.5f), fy(14.5f), fx(10f), fy(13f))
-                cubicTo(fx(10.6f), fy(14f), fx(11.4f), fy(14.2f), fx(11.8f), fy(13.8f))
-                cubicTo(fx(11.4f), fy(12.6f), fx(11.6f), fy(11.8f), fx(12f), fy(11f))
-                close()
-            }
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            val c1 = if (alive) 0xFFFFB020.toInt() else 0xFF7C7898.toInt()
-            val c2 = if (alive) 0xFFFF4500.toInt() else 0xFF55516F.toInt()
-            p.shader = LinearGradient(0f, fy(2f), 0f, fy(22f), c1, c2, Shader.TileMode.CLAMP)
-            if (alive) p.setShadowLayer(size * 0.2f, 0f, 0f, 0xCCFF7A00.toInt())
-            cv.drawPath(outer, p)
-            p.clearShadowLayer()
-            val i1 = if (alive) 0xFFFFF176.toInt() else 0xFF9C98B6.toInt()
-            val i2 = if (alive) 0xFFFFC107.toInt() else 0xFF7C7898.toInt()
-            p.shader = LinearGradient(0f, fy(11f), 0f, fy(22f), i1, i2, Shader.TileMode.CLAMP)
-            cv.drawPath(inner, p)
         }
 
         private fun render(ctx: Context): Bitmap {
@@ -113,101 +101,143 @@ class StreakWidget : AppWidgetProvider() {
             val todayMs = Tracker.dayMillis(ctx, today)
             val weekMs = (0..6).sumOf { Tracker.dayMillis(ctx, monday(today).plusDays(it.toLong())) }
             val monthMs = (1..today.dayOfMonth).sumOf { Tracker.dayMillis(ctx, today.withDayOfMonth(it)) }
-            val logged = Cloud.mode(ctx) == "user"
-            val streak = if (logged) Cloud.cachedStreak(ctx) else 0
-            val playing = Tracker.isPlayingNow(ctx)
-            val alive = logged && streak > 0
 
+            val goal = StreakReminder.GOAL_MS
+            val logged = Cloud.mode(ctx) == "user"
+            val localOk = todayMs >= goal
+            // streak terakhir dari server; kalau hari ini baru mencapai 30 menit dan belum tersinkron, +1 sementara
+            val streak = if (!logged) 0 else Cloud.cachedStreak(ctx) + (if (localOk && !Cloud.cachedTodayOk(ctx)) 1 else 0)
+            val alive = logged && streak > 0
+            val remain = ((goal - todayMs + 59_999L) / 60_000L).coerceAtLeast(1L)
+
+            val opts = BitmapFactory.Options().apply { inScaled = false }
+            val bg = BitmapFactory.decodeResource(ctx.resources, R.drawable.widget_bg, opts)
             val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
-            val wf = W.toFloat()
-            val hf = H.toFloat()
-            val rect = RectF(0f, 0f, wf, hf)
-            val radius = 48f
-            cv.clipPath(Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) })
+            cv.drawBitmap(bg, 0f, 0f, null)
 
-            val p = Paint(Paint.ANTI_ALIAS_FLAG)
-            // latar gradasi ungu
-            p.shader = LinearGradient(
-                0f, 0f, wf, hf,
-                intArrayOf(0xFF140A33.toInt(), 0xFF3B1783.toInt(), 0xFF6D3FD8.toInt()),
-                floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP
-            )
-            cv.drawRect(rect, p)
-            // cahaya hangat di belakang api / cahaya ungu di pojok
-            p.shader = RadialGradient(
-                130f, 170f, 260f,
-                intArrayOf(if (alive) 0x66FF7A00 else 0x33A78BFA, 0x00000000), null, Shader.TileMode.CLAMP
-            )
-            cv.drawRect(rect, p)
-            p.shader = RadialGradient(wf - 60f, 10f, 280f, intArrayOf(0x55C4B5FD, 0x00000000), null, Shader.TileMode.CLAMP)
-            cv.drawRect(rect, p)
-            // bintang kecil
-            p.shader = null
-            val stars = floatArrayOf(
-                330f, 28f, 3f, 520f, 20f, 2f, 640f, 70f, 3f, 700f, 150f, 2f,
-                250f, 310f, 2f, 420f, 322f, 3f, 600f, 318f, 2f, 40f, 40f, 2f, 60f, 300f, 3f
-            )
-            var i = 0
-            while (i < stars.size) {
-                p.color = 0x88FFFFFF.toInt()
-                cv.drawCircle(stars[i], stars[i + 1], stars[i + 2], p)
-                i += 3
+            // api padam / belum login -> lambang api + mahkota dibuat abu-abu
+            if (!alive) {
+                val cx = 405f * K
+                val cy = 245f * K
+                val r = 225f * K
+                val layer = cv.saveLayer(RectF(cx - r, cy - r, cx + r, cy + r), null)
+                val cm = ColorMatrix()
+                cm.setSaturation(0f)
+                val dim = ColorMatrix()
+                dim.setScale(0.7f, 0.7f, 0.78f, 1f)
+                cm.postConcat(dim)
+                val gp = Paint()
+                gp.colorFilter = ColorMatrixColorFilter(cm)
+                cv.drawBitmap(bg, 0f, 0f, gp)
+                val mp = Paint(Paint.ANTI_ALIAS_FLAG)
+                mp.shader = RadialGradient(
+                    cx, cy, r, intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0x00000000),
+                    floatArrayOf(0f, 0.72f, 1f), Shader.TileMode.CLAMP
+                )
+                mp.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                cv.drawCircle(cx, cy, r, mp)
+                cv.restoreToCount(layer)
             }
-            // garis tepi
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 4f
-            p.color = 0x66C4B5FD
-            cv.drawRoundRect(RectF(2f, 2f, wf - 2f, hf - 2f), radius, radius, p)
-            p.style = Paint.Style.FILL
+            bg.recycle()
+
+            cv.save()
+            cv.scale(K, K)
 
             val bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             val black = Typeface.create("sans-serif-black", Typeface.NORMAL)
 
-            // ===== kiri: api + streak =====
-            drawFlame(cv, 45f, 22f, 150f, alive)
-            val streakText = when {
-                !logged -> "-"
-                else -> "$streak"
+            // ===== Hari ini (besar) =====
+            val big = fmtShort(todayMs)
+            val bigSize = fit(big, 150f, 590f, black)
+            txt(cv, big, 815f, 438f, bigSize, LAVENDER, black, Paint.Align.LEFT, GLOW, bigSize * 0.16f)
+
+            // ===== Minggu ini / Bulan ini =====
+            val wk = fmtShort(weekMs)
+            txt(cv, wk, 335f, 782f, fit(wk, 84f, 385f, black), LAVENDER, black, Paint.Align.LEFT, GLOW, 10f)
+            val mo = fmtShort(monthMs)
+            txt(cv, mo, 1125f, 782f, fit(mo, 84f, 420f, black), LAVENDER, black, Paint.Align.LEFT, GLOW, 10f)
+
+            // ===== Lencana jumlah api =====
+            if (logged) {
+                val bx = 548f
+                val bcy = 398f
+                val br = 50f
+                val ring = if (alive) 0xFFFFB020.toInt() else GRAY
+                val p = Paint(Paint.ANTI_ALIAS_FLAG)
+                p.style = Paint.Style.FILL
+                p.color = 0xEB140A32.toInt()
+                cv.drawCircle(bx, bcy, br, p)
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = 5f
+                p.color = ring
+                if (alive) p.setShadowLayer(18f, 0f, 0f, 0xFFFF7A00.toInt())
+                cv.drawCircle(bx, bcy, br, p)
+                val num = "$streak"
+                val ns = fit(num, 62f, 76f, black)
+                txt(cv, num, bx, bcy + ns * 0.35f, ns, if (alive) 0xFFFFFFFF.toInt() else 0xCCFFFFFF.toInt(), black, Paint.Align.CENTER)
+            }
+
+            // ===== Chip status: AMAN / PERINGATAN =====
+            val msg: String
+            val col: Int
+            val icon: Int // 0 tanpa ikon, 1 centang, 2 tanda seru
+            if (!logged) {
+                msg = "LOGIN BUAT API STREAK"; col = SOFT; icon = 0
+            } else if (alive && localOk) {
+                msg = "AMAN \u2022 $streak HARI"; col = GREEN; icon = 1
+            } else if (alive) {
+                msg = "PERINGATAN \u2022 KURANG $remain MENIT"; col = AMBER; icon = 2
+            } else {
+                msg = "PERINGATAN \u2022 API PADAM"; col = RED; icon = 2
+            }
+            val ts = fit(msg, 28f, 500f, bold)
+            val mp = Paint(Paint.ANTI_ALIAS_FLAG)
+            mp.typeface = bold
+            mp.textSize = ts
+            mp.letterSpacing = 0.05f
+            val tw = mp.measureText(msg)
+            val pad = if (icon == 0) 34f else 78f
+            val cw = tw + pad + 34f
+            val cx0 = 412f - cw / 2f
+            val cy0 = 542f
+            val cy1 = 588f
+            val chip = RectF(cx0, cy0, cx0 + cw, cy1)
+            val cp = Paint(Paint.ANTI_ALIAS_FLAG)
+            cp.style = Paint.Style.FILL
+            cp.color = (col and 0x00FFFFFF) or 0x40000000
+            cv.drawRoundRect(chip, 23f, 23f, cp)
+            cp.style = Paint.Style.STROKE
+            cp.strokeWidth = 3f
+            cp.color = col
+            cp.setShadowLayer(12f, 0f, 0f, col)
+            cv.drawRoundRect(chip, 23f, 23f, cp)
+            cp.clearShadowLayer()
+            val midY = (cy0 + cy1) / 2f
+            if (icon != 0) {
+                val ix = cx0 + 36f
+                cp.strokeWidth = 3f
+                cv.drawCircle(ix, midY, 14f, cp)
+                if (icon == 1) {
+                    val ck = Path()
+                    ck.moveTo(ix - 7f, midY + 1f)
+                    ck.lineTo(ix - 2f, midY + 6f)
+                    ck.lineTo(ix + 8f, midY - 6f)
+                    cp.strokeCap = Paint.Cap.ROUND
+                    cp.strokeJoin = Paint.Join.ROUND
+                    cv.drawPath(ck, cp)
+                } else {
+                    cp.style = Paint.Style.FILL
+                    cv.drawRect(ix - 1.8f, midY - 8f, ix + 1.8f, midY + 2f, cp)
+                    cv.drawCircle(ix, midY + 7f, 2.4f, cp)
+                }
             }
             txt(
-                cv, streakText, 120f, 250f, 76f, if (alive) 0xFFFFFFFF.toInt() else 0xAAFFFFFF.toInt(),
-                black, Paint.Align.CENTER, if (alive) 0xFFFF7A00.toInt() else 0
+                cv, msg, cx0 + (if (icon == 0) 17f else 62f), midY + ts * 0.35f, ts, col, bold,
+                Paint.Align.LEFT, 0, 0f, 0.05f
             )
-            txt(
-                cv, if (!logged) "BELUM LOGIN" else if (alive) "HARI API" else "API PADAM",
-                120f, 282f, 20f, SOFT_I, bold, Paint.Align.CENTER, 0, 0.15f
-            )
-            if (alive) {
-                val ok = todayMs >= StreakReminder.GOAL_MS
-                val remain = ((StreakReminder.GOAL_MS - todayMs + 59_999L) / 60_000L).coerceAtLeast(1L)
-                txt(
-                    cv, if (ok) "AMAN HARI INI" else "KURANG ${remain}M",
-                    120f, 312f, 18f, if (ok) 0xFF34D399.toInt() else 0xFFFBBF24.toInt(),
-                    bold, Paint.Align.CENTER, 0, 0.1f
-                )
-            }
 
-            // ===== kanan: jam main =====
-            val x0 = 280f
-            txt(cv, "LEXIAA TIME", x0, 56f, 22f, SOFT_I, bold, Paint.Align.LEFT, 0, 0.3f)
-            if (playing) {
-                p.color = 0xFF34D399.toInt()
-                p.setShadowLayer(14f, 0f, 0f, 0xFF34D399.toInt())
-                cv.drawCircle(wf - 150f, 48f, 8f, p)
-                p.clearShadowLayer()
-                txt(cv, "Lagi main", wf - 132f, 55f, 20f, 0xFF34D399.toInt(), bold)
-            }
-            txt(cv, "HARI INI", x0, 108f, 22f, SOFT_I, bold, Paint.Align.LEFT, 0, 0.15f)
-            txt(cv, fmtShort(todayMs), x0, 190f, 80f, 0xFFFFFFFF.toInt(), black, Paint.Align.LEFT, 0xFFA78BFA.toInt())
-
-            p.color = 0x33FFFFFF
-            cv.drawRect(x0, 212f, wf - 40f, 214f, p)
-
-            txt(cv, "MINGGU INI", x0, 248f, 20f, SOFT_I, bold, Paint.Align.LEFT, 0, 0.12f)
-            txt(cv, fmtShort(weekMs), x0, 292f, 38f, 0xFFFFFFFF.toInt(), black)
-            txt(cv, "BULAN INI", 500f, 248f, 20f, SOFT_I, bold, Paint.Align.LEFT, 0, 0.12f)
-            txt(cv, fmtShort(monthMs), 500f, 292f, 38f, 0xFFFFFFFF.toInt(), black)
+            cv.restore()
             return bmp
         }
     }

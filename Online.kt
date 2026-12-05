@@ -183,9 +183,17 @@ object Cloud {
     /** Streak terakhir yang diketahui (dipakai widget dan pengingat tanpa perlu internet). */
     fun cachedStreak(c: Context): Int = prefs(c).getInt("w_streak", 0)
 
+    /** Apakah server terakhir bilang hari INI sudah 30 menit (hanya berlaku di tanggal yang sama). */
+    fun cachedTodayOk(c: Context): Boolean =
+        prefs(c).getBoolean("w_ok", false) && prefs(c).getString("w_date", "") == LocalDate.now().toString()
+
     fun myStats(c: Context): MyStats {
         val o = JSONObject(rpc(c, "my_stats", JSONObject()))
-        prefs(c).edit().putInt("w_streak", o.optInt("streak")).apply()
+        prefs(c).edit()
+            .putInt("w_streak", o.optInt("streak"))
+            .putBoolean("w_ok", o.optBoolean("today_ok"))
+            .putString("w_date", LocalDate.now().toString())
+            .apply()
         return MyStats(
             o.optString("display_name"), o.optString("username"),
             o.optLong("today_ms"), o.optLong("week_ms"), o.optLong("month_ms"),
