@@ -75,10 +75,10 @@ private val startFmt = DateTimeFormatter.ofPattern("d MMMM yyyy", loc)
 private val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
 private val clockFmt = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-private val CARD = Color(0xB31A1240)
-private val EDGE = Color(0x998B5CF6)
-private val SOFT = Color(0xFFC4B5FD)
-private val GREEN = Color(0xFF34D399)
+internal val CARD = Color(0xB31A1240)
+internal val EDGE = Color(0x998B5CF6)
+internal val SOFT = Color(0xFFC4B5FD)
+internal val GREEN = Color(0xFF34D399)
 
 fun fmt(ms: Long): String {
     val h = ms / 3_600_000
@@ -180,7 +180,7 @@ fun Splash() {
     }
 }
 
-enum class IcKind { Home, Chart, Clock, Cal, Game }
+enum class IcKind { Home, Chart, Clock, Cal, Game, Alarm }
 
 /** Icon garis neon (digambar sendiri, tanpa emoji) dengan efek glow. */
 @Composable
@@ -221,6 +221,13 @@ fun Ic(kind: IcKind, sz: Dp = 20.dp, tint: Color = Color(0xFFE9D5FF)) {
                     drawLine(c, Offset(3.5f * u, 10.5f * u), Offset(20.5f * u, 10.5f * u), sw, StrokeCap.Round)
                     drawLine(c, Offset(8f * u, 3f * u), Offset(8f * u, 7f * u), sw, StrokeCap.Round)
                     drawLine(c, Offset(16f * u, 3f * u), Offset(16f * u, 7f * u), sw, StrokeCap.Round)
+                }
+                IcKind.Alarm -> {
+                    drawCircle(c, radius = 7.5f * u, center = Offset(12f * u, 13.5f * u), style = st)
+                    drawLine(c, Offset(12f * u, 9.5f * u), Offset(12f * u, 13.5f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(12f * u, 13.5f * u), Offset(14.5f * u, 15f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(3.5f * u, 6f * u), Offset(6.5f * u, 3.5f * u), sw, StrokeCap.Round)
+                    drawLine(c, Offset(20.5f * u, 6f * u), Offset(17.5f * u, 3.5f * u), sw, StrokeCap.Round)
                 }
                 IcKind.Game -> {
                     drawRoundRect(c, topLeft = Offset(2.5f * u, 7f * u), size = Size(19f * u, 11f * u),
@@ -309,14 +316,15 @@ fun Screen() {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val s = snap
-                if (s != null) when (nav) {
+                if (nav == 3) AlarmScreen()
+                else if (s != null) when (nav) {
                     0 -> Home(s, tick, icon, onStat = { tab = it; nav = 1 }, onAll = { nav = 2 })
                     1 -> Stats(s, tab, { tab = it }, weekStart, { weekStart = it }, month, { month = it })
                     else -> History(s, icon)
                 }
             }
             NavigationBar(containerColor = Color(0xEE120A2E)) {
-                listOf(IcKind.Home to "Beranda", IcKind.Chart to "Statistik", IcKind.Clock to "Riwayat").forEachIndexed { i, (k, l) ->
+                listOf(IcKind.Home to "Beranda", IcKind.Chart to "Statistik", IcKind.Clock to "Riwayat", IcKind.Alarm to "Alarm").forEachIndexed { i, (k, l) ->
                     NavigationBarItem(
                         selected = nav == i, onClick = { nav = i },
                         icon = { Ic(k, 24.dp, if (nav == i) Color.White else SOFT) }, label = { Text(l) },
