@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -327,6 +328,7 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
     val ctx = LocalContext.current
     val today = LocalDate.now()
     var nav by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(0) } // 0 = tab biasa, 1 = Explore Features, 2 = HD Status Video
     var tab by remember { mutableIntStateOf(0) }
     var weekStart by remember { mutableStateOf(monday(today)) }
     var month by remember { mutableStateOf(YearMonth.now()) }
@@ -381,6 +383,8 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
         }
     }
 
+    BackHandler(enabled = page != 0) { page = if (page == 2) 1 else 0 }
+
     ProvideTextStyle(TextStyle(color = Color.White, shadow = Shadow(Color(0xAAA78BFA), Offset.Zero, 14f))) {
     Box(Modifier.fillMaxSize()) {
         celebrate?.let { n -> StreakCelebrate(n) { celebrate = null } }
@@ -389,7 +393,9 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val s = snap
-                if (nav == 3) AlarmScreen()
+                if (page == 1) ExploreScreen(onBack = { page = 0 }, onOpen = { page = it })
+                else if (page == 2) HdStatusScreen(onBack = { page = 1 })
+                else if (nav == 3) AlarmScreen()
                 else if (nav == 4) LeaderboardScreen(lb, me, loggedIn, onRefresh = { refreshKey++ })
                 else if (nav == 5) ProfileScreen(
                     me, loggedIn, onRestore,
@@ -400,7 +406,8 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
                 else if (s != null) when (nav) {
                     0 -> Home(
                         s, tick, icon, onStat = { tab = it; nav = 1 }, onAll = { nav = 2 },
-                        lb = lb, me = me, loggedIn = loggedIn, onRestore = onRestore
+                        lb = lb, me = me, loggedIn = loggedIn, onRestore = onRestore,
+                        onExplore = { page = 1 }
                     )
                     1 -> Stats(s, tab, { tab = it }, weekStart, { weekStart = it }, month, { month = it })
                     else -> History(s, icon)
@@ -412,7 +419,7 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
                     IcKind.Alarm to "Alarm", IcKind.Trophy to "Peringkat", IcKind.User to "Profil"
                 ).forEachIndexed { i, (k, l) ->
                     NavigationBarItem(
-                        selected = nav == i, onClick = { nav = i },
+                        selected = page == 0 && nav == i, onClick = { nav = i; page = 0 },
                         icon = { Ic(k, 24.dp, if (nav == i) Color.White else SOFT) }, label = { Text(l, fontSize = 10.sp, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = Color(0xFF4C2A9A),
@@ -459,11 +466,17 @@ fun Title() {
 @Composable
 fun Home(
     s: Snap, tick: Int, icon: ImageBitmap?, onStat: (Int) -> Unit, onAll: () -> Unit,
-    lb: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRestore: () -> Unit
+    lb: List<LbRow>?, me: MyStats?, loggedIn: Boolean, onRestore: () -> Unit,
+    onExplore: () -> Unit
 ) {
     val ctx = LocalContext.current
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Clock() }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                Clock()
+                ExploreButton(onExplore)
+            }
+        }
         item { Title() }
         if (!s.granted) item {
             Glass(Modifier.fillMaxWidth()) {
