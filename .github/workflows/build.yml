@@ -14,8 +14,8 @@ jobs:
           mv debug.keystore app/
           mv bg_ungu.jpg app/src/main/res/drawable-nodpi/
           mv AndroidManifest.xml app/src/main/
-          mv MainActivity.kt Tracker.kt SyncWorker.kt app/src/main/java/com/mltracker/
-          mv ic_launcher_foreground.png ic_launcher_background.xml app/src/main/res/drawable/
+          mv *.kt app/src/main/java/com/mltracker/
+          mv ic_launcher_foreground.* ic_launcher_background.xml app/src/main/res/drawable/
           mv ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/
       - uses: actions/setup-java@v4
         with:
