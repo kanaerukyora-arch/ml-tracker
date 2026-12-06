@@ -125,8 +125,9 @@ fun AlarmScreen() {
         AlarmEditor(
             init = e, isNew = isNew,
             onSave = { a ->
-                AlarmStore.save(ctx, a)
-                val t = AlarmScheduler.schedule(ctx, a)
+                val a2 = a.copy(skipUntil = 0L) // edit manual membatalkan "lewati kali ini"
+                AlarmStore.save(ctx, a2)
+                val t = AlarmScheduler.schedule(ctx, a2)
                 Toast.makeText(ctx, AlarmScheduler.untilText(t), Toast.LENGTH_SHORT).show()
                 editing = null; refresh()
             },
@@ -233,7 +234,7 @@ fun AlarmScreen() {
                         Text(toneText(a), fontSize = 12.sp, color = SOFT)
                     }
                     Switch(checked = a.enabled, onCheckedChange = { on ->
-                        val u = a.copy(enabled = on)
+                        val u = a.copy(enabled = on, skipUntil = 0L)
                         AlarmStore.save(ctx, u)
                         if (on) {
                             val t = AlarmScheduler.schedule(ctx, u)

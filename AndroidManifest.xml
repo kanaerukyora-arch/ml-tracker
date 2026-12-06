@@ -15,6 +15,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Alarm exact untuk pengingat api & notifikasi "alarm akan berbunyi" -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <queries>
         <package android:name="com.mobile.legends" />
@@ -61,6 +64,8 @@
         </provider>
 
         <receiver android:name=".AlarmReceiver" android:exported="false" />
+
+        <receiver android:name=".AlarmNoticeReceiver" android:exported="false" />
 
         <receiver android:name=".ReminderReceiver" android:exported="false" />
 

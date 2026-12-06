@@ -14,6 +14,7 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -31,17 +32,19 @@ data class AlarmItem(
     val label: String = "",
     val tone: String = "b0",
     val toneName: String = "",
-    val snooze: Int = 5
+    val snooze: Int = 5,
+    /** Kemunculan alarm berulang yang waktunya <= nilai ini (epoch ms) dilewati (dari tombol notifikasi). */
+    val skipUntil: Long = 0L
 )
 
 private fun AlarmItem.toJson(): JSONObject = JSONObject()
     .put("id", id).put("h", hour).put("m", minute).put("d", days)
     .put("on", enabled).put("label", label).put("tone", tone)
-    .put("tn", toneName).put("sn", snooze)
+    .put("tn", toneName).put("sn", snooze).put("sk", skipUntil)
 
 private fun JSONObject.toAlarm() = AlarmItem(
     getInt("id"), getInt("h"), getInt("m"), optInt("d", 0), optBoolean("on", true),
-    optString("label", ""), optString("tone", "b0"), optString("tn", ""), optInt("sn", 5)
+    optString("label", ""), optString("tone", "b0"), optString("tn", ""), optInt("sn", 5), optLong("sk", 0L)
 )
 
 object AlarmStore {
@@ -96,12 +99,17 @@ object AlarmScheduler {
     private val zone get() = ZoneId.systemDefault()
 
     fun nextTrigger(a: AlarmItem, from: LocalDateTime = LocalDateTime.now()): LocalDateTime {
-        val base = from.toLocalDate().atTime(a.hour, a.minute)
-        if (a.days == 0) return if (base.isAfter(from)) base else base.plusDays(1)
+        // kemunculan yang dilewati lewat tombol notifikasi tidak dihitung
+        val f = if (a.skipUntil > 0L) {
+            val s = LocalDateTime.ofInstant(Instant.ofEpochMilli(a.skipUntil), zone)
+            if (s.isAfter(from)) s else from
+        } else from
+        val base = f.toLocalDate().atTime(a.hour, a.minute)
+        if (a.days == 0) return if (base.isAfter(f)) base else base.plusDays(1)
         for (i in 0..7) {
             val d = base.plusDays(i.toLong())
             val bit = 1 shl (d.dayOfWeek.value - 1)
-            if ((a.days and bit) != 0 && d.isAfter(from)) return d
+            if ((a.days and bit) != 0 && d.isAfter(f)) return d
         }
         return base.plusDays(7)
     }
@@ -129,6 +137,7 @@ object AlarmScheduler {
     fun schedule(ctx: Context, a: AlarmItem): Long {
         val t = nextTrigger(a).atZone(zone).toInstant().toEpochMilli()
         setClock(ctx, t, op(ctx, a.id, a.id, false))
+        AlarmNotice.plan(ctx, a, t) // notifikasi "alarm akan berbunyi" mulai 1 jam sebelumnya
         return t
     }
 
@@ -146,6 +155,7 @@ object AlarmScheduler {
         val am = ctx.getSystemService(AlarmManager::class.java)
         am.cancel(op(ctx, id, id, false))
         am.cancel(op(ctx, SNOOZE_BASE + id, id, true))
+        AlarmNotice.cancel(ctx, id)
     }
 
     fun rescheduleAll(ctx: Context) {
@@ -171,6 +181,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, -1)
         val snooze = intent.getBooleanExtra(AlarmScheduler.EXTRA_SNOOZE, false)
         val a = AlarmStore.get(ctx, id) ?: return
+        AlarmNotice.cancel(ctx, id) // alarm sudah berbunyi, notifikasi pemberitahuan dihapus
         if (!snooze && id != AlarmStore.TEST_ID) {
             if (!a.enabled) return
             if (a.days == 0) AlarmStore.save(ctx, a.copy(enabled = false))

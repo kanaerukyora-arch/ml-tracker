@@ -8,6 +8,10 @@ class SyncWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         Tracker.sync(applicationContext)
         try { Cloud.pushDays(applicationContext) } catch (e: Exception) { }
+        // segarkan streak terakhir supaya pengingat api memakai angka terbaru walau app jarang dibuka
+        if (Cloud.mode(applicationContext) == "user") {
+            for (app in Apps.ALL) { try { Cloud.myStats(applicationContext, app) } catch (e: Exception) { } }
+        }
         try { StreakWidget.refresh(applicationContext) } catch (e: Exception) { }
         return Result.success()
     }
@@ -30,6 +34,7 @@ class WidgetRefreshWorker(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         try { Tracker.sync(applicationContext) } catch (e: Exception) { }
         try { StreakWidget.refresh(applicationContext) } catch (e: Exception) { }
+        try { StreakReminder.checkDue(applicationContext) } catch (e: Exception) { }
         return Result.success()
     }
 }

@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -31,12 +32,12 @@ object StreakReminder {
     fun minute(c: Context): Int = prefs(c).getInt("m", 0)
 
     fun setEnabled(c: Context, v: Boolean) {
-        prefs(c).edit().putBoolean("on", v).apply()
+        prefs(c).edit().putBoolean("on", v).remove("last").apply()
         schedule(c)
     }
 
     fun setTime(c: Context, h: Int, m: Int) {
-        prefs(c).edit().putInt("h", h).putInt("m", m).apply()
+        prefs(c).edit().putInt("h", h).putInt("m", m).remove("last").apply()
         schedule(c)
     }
 
@@ -58,9 +59,8 @@ object StreakReminder {
         if (t <= now + 60_000L) {
             t = LocalDate.now().plusDays(1).atTime(hour(c), minute(c)).atZone(zone).toInstant().toEpochMilli()
         }
-        try {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pending(c))
-        } catch (e: SecurityException) { }
+        // tepat waktu & tembus Doze (butuh izin alarm exact; kalau ditolak otomatis jatuh ke versi tidak tepat)
+        AlarmNotice.setIdle(c, t, pending(c))
     }
 
     private fun ensureChannel(c: Context, nm: NotificationManager) {
@@ -102,6 +102,9 @@ object StreakReminder {
     /** Dipanggil saat jam pengingat. Per app: hanya bunyi kalau login, api masih nyala, dan target belum tercapai. */
     fun maybeNotify(c: Context) {
         if (!enabled(c) || Cloud.mode(c) != "user") return
+        val today = LocalDate.now().toString()
+        if (prefs(c).getString("last", "") == today) return // hari ini sudah dicek / dikirim
+        prefs(c).edit().putString("last", today).apply()
         Apps.ALL.forEachIndexed { i, app ->
             val streak = Cloud.cachedStreak(c, app)
             if (streak <= 0) return@forEachIndexed
@@ -114,6 +117,20 @@ object StreakReminder {
                 NOTIF_ID + i
             )
         }
+    }
+
+    /**
+     * Cadangan kalau alarm pengingat telat atau hilang (HP hemat baterai / app sempat ditutup paksa):
+     * dipanggil tiap 15 menit oleh WidgetRefreshWorker. Kirim kalau sudah lewat jam pengingat
+     * (maksimal 3 jam sesudahnya) dan hari ini belum dikirim.
+     */
+    fun checkDue(c: Context) {
+        if (!enabled(c)) return
+        val now = LocalTime.now()
+        val nowM = now.hour * 60 + now.minute
+        val dueM = hour(c) * 60 + minute(c)
+        if (nowM < dueM || nowM > dueM + 180) return
+        maybeNotify(c)
     }
 
     /** Tombol "Tes notifikasi" di Profil. */
