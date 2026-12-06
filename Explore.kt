@@ -47,7 +47,7 @@ private val FEATURES = listOf(
     Feature("Kalender", "Tanggal, hari libur, dan tanggal penting.", live = true),
     Feature("Lexiaa Widget", "Widget jam real-time dengan banyak tema.", live = true, id = "widget"),
     Feature("Virtual Pet", "Pelihara Mochi, kucing lucu yang bisa diajak main.", live = true, id = "pet"),
-    Feature("Game", "Mini game seru, mulai dari Lari Wajah.", live = true, id = "game"),
+    Feature("Game", "Mini game seru: Lari Wajah dan Gabung Foto.", live = true, id = "game"),
     Feature("Feature 6", "Coming Soon")
 )
 

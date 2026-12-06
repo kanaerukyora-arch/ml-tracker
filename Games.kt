@@ -46,14 +46,14 @@ import kotlin.random.Random
 // ============================================================================
 //  Menu Game (Explore Features) + game 1 "Lari Wajah" (endless runner ala dino Chrome,
 //  karakternya foto wajah bulat: res/drawable-nodpi/game_face.jpg).
-//  Game 2-6 masih "Segera Hadir"; tinggal ganti live = true dan sambungkan di GamesScreen.
+//  Game 2 = "Gabung Foto" (MergeGame.kt). Game 3-6 masih "Segera Hadir"; tinggal ganti live = true dan sambungkan di GamesScreen.
 // ============================================================================
 
 private class GameDef(val emoji: String, val title: String, val desc: String, val live: Boolean)
 
 private val GAMES = listOf(
     GameDef("🏃", "Lari Wajah", "Loncati rintangan sejauh mungkin.", true),
-    GameDef("🎮", "Game 2", "Segera hadir", false),
+    GameDef("🖼", "Gabung Foto", "Gabungkan foto yang sama jadi level lebih tinggi.", true),
     GameDef("🎲", "Game 3", "Segera hadir", false),
     GameDef("🧩", "Game 4", "Segera hadir", false),
     GameDef("🚀", "Game 5", "Segera hadir", false),
@@ -62,10 +62,15 @@ private val GAMES = listOf(
 
 @Composable
 fun GamesScreen(onBack: () -> Unit) {
-    var open by remember { mutableIntStateOf(-1) } // -1 = daftar game, 0 = Lari Wajah
+    var open by remember { mutableIntStateOf(-1) } // -1 = daftar game, 0 = Lari Wajah, 1 = Gabung Foto
     if (open == 0) {
         BackHandler { open = -1 }
         RunnerScreen(onBack = { open = -1 })
+        return
+    }
+    if (open == 1) {
+        BackHandler { open = -1 }
+        MergeScreen(onBack = { open = -1 })
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {

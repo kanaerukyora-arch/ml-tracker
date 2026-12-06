@@ -1,87 +1,256 @@
-<!DOCTYPE html>
-<html lang="id">
+<!doctype html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lexiaa Time – Pelacak Waktu Main</title>
-<meta name="description" content="Lexiaa Time: pelacak waktu main Mobile Legends & TikTok, streak, leaderboard, alarm, widget jam, dan pet virtual.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08040a">
+<title>FATHAN × KURUMI — Our Wedding</title>
 <style>
-:root{--bg:#0f0a24;--card:#1a1238;--edge:#3b2a78;--tx:#f3eeff;--soft:#b9a9e6;--p:#8b5cf6;--p2:#6d28d9}
+:root{
+  --bg:#07040a; --panel:rgba(20,10,20,.68); --panel2:rgba(255,255,255,.055);
+  --red:#b31336; --rose:#ef5c7c; --gold:#d7b36a; --text:#fff7f8; --muted:#c8b8be;
+  --line:rgba(255,255,255,.12); --shadow:0 24px 70px rgba(0,0,0,.48);
+}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(circle at 80% -10%,#3b1d8a 0,transparent 45%),var(--bg);color:var(--tx);font:16px/1.6 system-ui,sans-serif}
-.w{max-width:880px;margin:0 auto;padding:0 20px}
-header{padding:72px 0 40px;text-align:center}
-h1{font:italic 700 clamp(40px,9vw,68px)/1.1 Georgia,serif;margin:0 0 12px}
-header p{color:var(--soft);max-width:560px;margin:0 auto 28px}
-.btn{display:inline-block;background:linear-gradient(90deg,var(--p2),var(--p));color:#fff;text-decoration:none;font-weight:700;padding:16px 36px;border-radius:50px;border:1px solid var(--edge);box-shadow:0 8px 30px #8b5cf655}
-.btn:active{transform:scale(.98)}
-.meta{margin-top:14px;color:var(--soft);font-size:13px;min-height:20px}
-h2{font:italic 700 28px Georgia,serif;margin:48px 0 16px}
-.g{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.c{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:20px}
-.c b{display:block;font-size:17px;margin-bottom:4px}.c span{color:var(--soft);font-size:14px}
-ol{color:var(--soft);padding-left:20px}ol b{color:var(--tx)}
-#notes .n{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:14px 18px;margin-bottom:10px}
-#notes .n b{display:block}#notes .n small{color:var(--soft)}#notes .n p{margin:6px 0 0;white-space:pre-line;font-size:14px}
-footer{text-align:center;color:var(--soft);font-size:13px;padding:48px 0 40px}
+html{scroll-behavior:smooth}
+body{margin:0;background:
+ radial-gradient(circle at 50% -10%,rgba(160,20,55,.25),transparent 38%),
+ radial-gradient(circle at 10% 35%,rgba(100,15,35,.15),transparent 30%),
+ var(--bg);color:var(--text);font-family:Georgia,"Times New Roman",serif;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:
+ linear-gradient(115deg,transparent 0 45%,rgba(255,255,255,.018) 50%,transparent 55%);
+ mix-blend-mode:screen;z-index:1}
+button{font:inherit}
+#petals{position:fixed;inset:0;pointer-events:none;z-index:20;overflow:hidden}
+.petal{position:absolute;top:-30px;width:9px;height:14px;background:linear-gradient(145deg,#fff1f3,#a7193e);
+ border-radius:80% 20% 80% 20%;opacity:.7;filter:blur(.1px);animation:fall linear forwards}
+@keyframes fall{to{transform:translate3d(var(--drift),110vh,0) rotate(620deg);opacity:0}}
+.noise{position:fixed;inset:0;opacity:.04;pointer-events:none;z-index:30;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
+.screen{min-height:100svh;display:grid;place-items:center;padding:28px;position:relative}
+.hero{min-height:100svh;text-align:center;overflow:hidden}
+.hero:before{content:"";position:absolute;inset:0;background:
+ linear-gradient(180deg,rgba(0,0,0,.22),rgba(7,4,10,.78)),
+ url("assets/photo-1.jpg") center/cover;filter:saturate(.78) contrast(1.05);transform:scale(1.04);z-index:-2}
+.hero:after{content:"";position:absolute;inset:0;background:radial-gradient(circle,transparent 20%,rgba(0,0,0,.58) 100%);z-index:-1}
+.hero-inner{max-width:800px;padding:20px;animation:rise 1.4s ease both}
+.kicker{letter-spacing:.42em;font-size:.72rem;text-transform:uppercase;color:#f3c6cf}
+h1{font-size:clamp(3rem,12vw,7.6rem);line-height:.9;margin:22px 0 18px;font-weight:400}
+.names{font-size:clamp(1.2rem,4vw,2rem);letter-spacing:.16em}
+.gold{color:var(--gold)}
+.sub{color:var(--muted);font-size:1rem;line-height:1.7}
+.cta{margin-top:30px;border:1px solid rgba(255,255,255,.28);background:linear-gradient(135deg,#8f1233,#d4506f);
+ color:white;padding:15px 25px;border-radius:999px;cursor:pointer;box-shadow:0 12px 35px rgba(150,15,55,.35);transition:.25s}
+.cta:hover{transform:translateY(-2px);box-shadow:0 18px 45px rgba(150,15,55,.48)}
+@keyframes rise{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}
+section{padding:100px 20px;position:relative}
+.wrap{width:min(1080px,100%);margin:auto}
+.center{text-align:center}
+.eyebrow{font-size:.7rem;letter-spacing:.35em;text-transform:uppercase;color:#d98b9d}
+.title{font-size:clamp(2rem,7vw,4.5rem);font-weight:400;margin:12px 0 16px}
+.lead{max-width:720px;margin:0 auto;color:var(--muted);line-height:1.8}
+.details{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:45px}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border:1px solid var(--line);
+ border-radius:24px;padding:26px;box-shadow:var(--shadow);backdrop-filter:blur(14px)}
+.icon{font-size:1.7rem}.label{font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:#bdaeb3;margin-top:12px}.value{font-size:1.2rem;margin-top:7px}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:35px;align-items:center}
+.story-img{width:100%;border-radius:30px;aspect-ratio:1;object-fit:cover;box-shadow:var(--shadow);border:1px solid var(--line)}
+.quote{font-size:clamp(1.5rem,4vw,2.6rem);line-height:1.35;font-style:italic}
+.timeline{margin:45px auto 0;max-width:820px;position:relative}
+.timeline:before{content:"";position:absolute;left:16px;top:0;bottom:0;width:1px;background:linear-gradient(#b31336,transparent)}
+.titem{position:relative;padding:0 0 34px 55px}.dot{position:absolute;left:10px;top:5px;width:13px;height:13px;border-radius:50%;background:#d74c6c;box-shadow:0 0 20px #d74c6c}
+.titem h3{margin:0 0 6px;font-size:1.25rem}.titem p{margin:0;color:var(--muted);line-height:1.65}
+.gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:15px;margin-top:40px}
+.gitem{position:relative;overflow:hidden;border-radius:22px;border:1px solid var(--line);background:#100810;aspect-ratio:1;cursor:pointer}
+.gitem img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .65s ease,filter .65s ease}
+.gitem:hover img{transform:scale(1.06);filter:saturate(1.1) brightness(1.05)}
+.gcaption{position:absolute;left:0;right:0;bottom:0;padding:38px 16px 15px;background:linear-gradient(transparent,rgba(0,0,0,.82));font-size:.95rem}
+.vow{max-width:760px;margin:auto;text-align:center}
+.vowbox{min-height:230px;display:grid;place-items:center;margin:30px 0;padding:35px;border-radius:30px;background:radial-gradient(circle at 50% 0,rgba(180,20,60,.2),transparent 60%),var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+#vowText{font-size:clamp(1.15rem,3.8vw,1.8rem);line-height:1.75;color:#f8e9ed}
+.ring{font-size:4rem;display:none;animation:ring .9s ease both}
+@keyframes ring{0%{transform:scale(.2) rotate(-25deg);opacity:0}65%{transform:scale(1.2) rotate(8deg)}100%{transform:scale(1);opacity:1}}
+.letter{max-width:760px;margin:auto;padding:38px;border-radius:28px;background:linear-gradient(145deg,rgba(115,16,42,.28),rgba(255,255,255,.035));border:1px solid var(--line);line-height:2;color:#e8d9de;font-size:1.06rem}
+.secret{min-height:75svh;display:grid;place-items:center;text-align:center;background:radial-gradient(circle at center,rgba(120,10,40,.2),transparent 55%)}
+.secret-card{max-width:700px;padding:45px 28px;border:1px solid rgba(215,179,106,.28);border-radius:32px;background:rgba(10,5,10,.62);box-shadow:var(--shadow)}
+#secretMessage{display:none;margin-top:28px;font-size:1.35rem;line-height:1.8;color:#f1d9df}
+.final{min-height:100svh;text-align:center;display:grid;place-items:center;background:linear-gradient(180deg,#07040a,#020103)}
+.final h2{font-size:clamp(2.5rem,10vw,6rem);font-weight:400;margin:0}.forever{font-size:1.1rem;letter-spacing:.22em;color:#c9a9b1;margin-top:18px}
+.music{position:fixed;right:16px;bottom:16px;z-index:50;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:999px;background:rgba(8,4,8,.78);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(15px)}
+.music button{border:0;background:#a91942;color:#fff;width:40px;height:40px;border-radius:50%;cursor:pointer}
+.music span{font:12px system-ui;color:#ddd}
+.toast{position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:60;background:#fff;color:#16080d;padding:10px 16px;border-radius:999px;font:12px system-ui;opacity:0;pointer-events:none;transition:.3s}
+.toast.show{opacity:1}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:100;display:none;place-items:center;padding:20px}.lightbox.open{display:grid}
+.lightbox img{max-width:95vw;max-height:90vh;border-radius:18px}.close{position:absolute;top:18px;right:18px;background:#fff;color:#111;border:0;border-radius:50%;width:42px;height:42px;font-size:22px}
+@media(max-width:700px){
+ .details,.story{grid-template-columns:1fr}.gallery{grid-template-columns:1fr}
+ section{padding:75px 16px}.card{padding:22px}.music span{display:none}
+}
 </style>
 </head>
 <body>
-<div class="w">
-<header>
-<h1>Lexiaa Time</h1>
-<p>Pelacak waktu main Mobile Legends &amp; TikTok yang bikin kamu tetap disiplin, lengkap dengan streak, leaderboard, alarm, widget, dan pet virtual.</p>
-<a id="dl" class="btn" href="https://github.com/kanaerukyora-arch/ml-tracker/releases/latest/download/Lexiaa-Time.apk">⬇ Unduh Aplikasi (APK)</a>
-<div class="meta" id="meta">Android 8.0 ke atas</div>
+<div class="noise"></div><div id="petals"></div>
+
+<header class="screen hero">
+  <div class="hero-inner">
+    <div class="kicker">A story written between two worlds</div>
+    <h1>THE WEDDING<br><span class="gold">OF</span></h1>
+    <div class="names">FATHAN <span class="gold">×</span> KURUMI</div>
+    <p class="sub">One promise. One story. A thousand moments we chose to keep.</p>
+    <button class="cta" id="enter">Enter Our Wedding ♡</button>
+  </div>
 </header>
 
-<h2>Fitur</h2>
-<div class="g">
-<div class="c"><b>⏱ Pelacak Waktu</b><span>Catat menit main ML dan nonton TikTok otomatis, lengkap dengan target harian dan riwayat.</span></div>
-<div class="c"><b>🔥 Streak &amp; Leaderboard</b><span>Jaga api streak tiap hari dan bandingkan dengan teman. Ada pengingat sebelum streak padam.</span></div>
-<div class="c"><b>⏰ Alarm</b><span>Pilih nada, getar, dan snooze. Ada notifikasi 1 jam sebelum alarm berbunyi.</span></div>
-<div class="c"><b>🗓 Kalender</b><span>Kalender dengan hari libur nasional langsung di aplikasi.</span></div>
-<div class="c"><b>🕒 Lexiaa Widget</b><span>Widget jam realtime berdetik dengan banyak tema: Sakura, Japanese, Fantasy, dan lainnya.</span></div>
-<div class="c"><b>🐱 Virtual Pet</b><span>Rawat Mochi, kucing lucu yang bisa diajak main. Koinnya dari menit mainmu.</span></div>
-<div class="c"><b>🏃 Game</b><span>Mini game seru di dalam aplikasi, mulai dari Lari Wajah yang karakternya fotomu sendiri.</span></div>
+<main>
+<section id="story">
+ <div class="wrap">
+  <div class="center">
+   <div class="eyebrow">Our beginning</div>
+   <div class="title">Two worlds, one promise.</div>
+   <p class="lead">Hari ini, dua dunia dipertemukan dalam sebuah cerita yang tidak seharusnya terjadi — tetapi terasa terlalu indah untuk tidak dijalani.</p>
+  </div>
+  <div class="story" style="margin-top:50px">
+   <img class="story-img" src="assets/photo-3.jpg" alt="Fathan and Kurumi">
+   <div>
+    <div class="quote">“Mungkin kita berasal dari dunia yang berbeda. Tapi entah kenapa, bersamamu terasa seperti pulang.”</div>
+    <p class="sub">Fathan × Kurumi · forever, beyond worlds.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap center">
+  <div class="eyebrow">Wedding details</div>
+  <div class="title">The Day We Choose Forever</div>
+  <div class="details">
+   <div class="card"><div class="icon">📅</div><div class="label">Date</div><div class="value">07 January 2027</div></div>
+   <div class="card"><div class="icon">🕯️</div><div class="label">Time</div><div class="value">When the stars appear</div></div>
+   <div class="card"><div class="icon">📍</div><div class="label">Place</div><div class="value">The World Between Reality & Fiction</div></div>
+  </div>
+  <div class="sub" style="margin-top:22px">💍 Status: <b style="color:#f08aa0">Officially Married</b> ❤️</div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <div class="center"><div class="eyebrow">Our story</div><div class="title">A Timeline of Us</div></div>
+  <div class="timeline">
+   <div class="titem"><span class="dot"></span><h3>The First Encounter</h3><p>Di antara keramaian dunia, satu senyum membuat semuanya terasa lebih tenang.</p></div>
+   <div class="titem"><span class="dot"></span><h3>The Moment I Fell For You</h3><p>Bukan karena satu momen besar. Justru karena ribuan hal kecil yang diam-diam menjadi berarti.</p></div>
+   <div class="titem"><span class="dot"></span><h3>Our First Memory</h3><p>Kopi, jalan malam, sunset, dan percakapan yang membuat waktu terasa terlalu cepat.</p></div>
+   <div class="titem"><span class="dot"></span><h3>The Proposal</h3><p>Satu pertanyaan sederhana dengan satu jawaban yang mengubah seluruh cerita.</p></div>
+   <div class="titem"><span class="dot"></span><h3>The Wedding Day 💍</h3><p>07.01.2027 — hari ketika dua dunia berhenti sebentar untuk menyaksikan sebuah janji.</p></div>
+  </div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <div class="center"><div class="eyebrow">Wedding gallery</div><div class="title">Moments We Keep</div><p class="lead">Enam potongan kecil dari satu cerita besar.</p></div>
+  <div class="gallery">
+   <div class="gitem"><img src="assets/photo-1.jpg" alt="Wedding portrait"><div class="gcaption">The Wedding Day</div></div>
+   <div class="gitem"><img src="assets/photo-2.jpg" alt="Night date"><div class="gcaption">City Lights</div></div>
+   <div class="gitem"><img src="assets/photo-3.jpg" alt="Cafe date"><div class="gcaption">Our First Date</div></div>
+   <div class="gitem"><img src="assets/photo-4.jpg" alt="Walking together"><div class="gcaption">A Walk Together</div></div>
+   <div class="gitem"><img src="assets/photo-5.jpg" alt="Wedding rings"><div class="gcaption">The Promise</div></div>
+   <div class="gitem"><img src="assets/photo-6.jpg" alt="Sweet memory"><div class="gcaption">Random Moments</div></div>
+  </div>
+ </div>
+</section>
+
+<section>
+ <div class="wrap vow">
+  <div class="eyebrow">Wedding vow</div><div class="title">Make a Promise</div>
+  <p class="lead">Tekan tombol di bawah. Biarkan cerita ini berubah menjadi sebuah janji.</p>
+  <div class="vowbox">
+   <div id="vowText">“Aku memilihmu — di dunia ini, di dunia lain, dan di setiap cerita yang mungkin kita temui.”</div>
+   <div class="ring" id="ring">💍</div>
+  </div>
+  <button class="cta" id="promise">I Promise ❤️</button>
+ </div>
+</section>
+
+<section>
+ <div class="wrap">
+  <div class="center"><div class="eyebrow">A letter</div><div class="title">For Kurumi</div></div>
+  <div class="letter">
+   Untukmu,<br><br>
+   Mungkin kamu berasal dari dunia yang berbeda. Mungkin cerita kita seharusnya tidak pernah bertemu.
+   Tapi kalau ada satu hal yang ingin aku simpan selamanya, itu adalah semua momen ketika dunia terasa sedikit lebih indah karena ada kamu di dalamnya.<br><br>
+   Aku tidak menjanjikan hari-hari yang selalu sempurna. Aku hanya menjanjikan bahwa setiap kali cerita ini diputar kembali,
+   aku akan tetap memilihmu.<br><br>
+   <span style="color:#e08ba0">— Fathan</span>
+  </div>
+ </div>
+</section>
+
+<section class="secret">
+ <div class="secret-card">
+  <div class="eyebrow">Secret section</div>
+  <div class="title">Something is waiting for you…</div>
+  <p class="sub">Tidak semua pesan harus ditemukan dengan mudah.</p>
+  <button class="cta" id="secretBtn">Open the Secret ✦</button>
+  <div id="secretMessage">“Kalau kamu sampai di sini, berarti kamu benar-benar membaca semuanya.<br><br>
+  Jadi ini rahasiaku: <b>aku akan tetap memilihmu, bahkan setelah cerita ini selesai.</b> ❤️”</div>
+ </div>
+</section>
+
+<section class="final">
+ <div>
+  <div class="eyebrow">The end is only another beginning</div>
+  <h2>FATHAN <span class="gold">❤️</span> KURUMI</h2>
+  <div class="forever">TOGETHER, BEYOND WORLDS.<br>FOREVER STARTS HERE.</div>
+  <button class="cta" onclick="window.scrollTo({top:0,behavior:'smooth'})">↻ Replay Our Story</button>
+ </div>
+</section>
+</main>
+
+<div class="music">
+ <button id="musicBtn">▶</button><span>Our Wedding Song</span>
 </div>
+<div class="toast" id="toast">Tap sekali untuk memulai musik ♫</div>
+<audio id="audio" src="assets/our-wedding-song.mp3" loop preload="auto"></audio>
+<div class="lightbox" id="lightbox"><button class="close" id="close">×</button><img id="lightImg" alt=""></div>
 
-<div id="notes-wrap" hidden><h2>Yang Baru</h2><div id="notes"></div></div>
-
-<h2>Cara Pasang</h2>
-<ol>
-<li>Tekan <b>Unduh Aplikasi</b>, file APK langsung terunduh.</li>
-<li>Buka file-nya, lalu izinkan <b>Instal dari sumber ini</b> kalau diminta.</li>
-<li>Buka aplikasi dan beri izin <b>Akses Penggunaan</b> supaya waktu main terhitung.</li>
-</ol>
-
-<footer>Tombol unduh selalu mengarah ke versi terbaru.</footer>
-</div>
 <script>
-// Ambil rilis terbaru dari GitHub; kalau gagal, tombol tetap jalan lewat link tetap di atas.
-(function(){
-  fetch("https://api.github.com/repos/kanaerukyora-arch/ml-tracker/releases?per_page=5")
-    .then(function(r){return r.ok?r.json():Promise.reject()})
-    .then(function(list){
-      var d=list[0]; if(!d)return;
-      var a=(d.assets||[]).filter(function(x){return /\.apk$/i.test(x.name)})[0];
-      var fmt=function(s){return new Date(s).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})};
-      if(a){
-        document.getElementById("dl").href=a.browser_download_url;
-        document.getElementById("meta").textContent="Versi "+d.tag_name+" · "+(a.size/1048576).toFixed(1)+" MB · diperbarui "+fmt(d.published_at);
-      }
-      var box=document.getElementById("notes");
-      list.forEach(function(x){
-        if(!x.body)return;
-        var n=document.createElement("div");n.className="n";
-        var b=document.createElement("b");b.textContent="Versi "+x.tag_name;
-        var s=document.createElement("small");s.textContent=fmt(x.published_at);
-        var p=document.createElement("p");p.textContent=x.body;
-        n.appendChild(b);n.appendChild(s);n.appendChild(p);box.appendChild(n);
-      });
-      if(box.children.length)document.getElementById("notes-wrap").hidden=false;
-    }).catch(function(){});
-})();
+const audio=document.getElementById('audio'), musicBtn=document.getElementById('musicBtn'), toast=document.getElementById('toast');
+let playing=false;
+
+async function startMusic(){
+  try{ await audio.play(); playing=true; musicBtn.textContent='❚❚'; toast.classList.remove('show'); }
+  catch(e){ toast.textContent='Tap layar untuk menyalakan musik ♫'; toast.classList.add('show'); }
+}
+function toggleMusic(){
+ if(audio.paused) startMusic(); else {audio.pause();playing=false;musicBtn.textContent='▶'}
+}
+musicBtn.addEventListener('click',toggleMusic);
+document.getElementById('enter').addEventListener('click',()=>{startMusic();document.getElementById('story').scrollIntoView({behavior:'smooth'})});
+window.addEventListener('load',()=>setTimeout(startMusic,450));
+['pointerdown','touchstart','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(audio.paused) startMusic()},{once:true}));
+
+function petal(){
+ const p=document.createElement('i');p.className='petal';
+ p.style.left=Math.random()*100+'vw';p.style.setProperty('--drift',(Math.random()*220-110)+'px');
+ p.style.animationDuration=(6+Math.random()*8)+'s';p.style.transform='rotate('+Math.random()*360+'deg)';
+ document.getElementById('petals').appendChild(p);setTimeout(()=>p.remove(),15000);
+}
+setInterval(petal,520); for(let i=0;i<10;i++) setTimeout(petal,i*180);
+
+document.getElementById('promise').addEventListener('click',()=>{
+ document.getElementById('vowText').textContent='“I promise to keep choosing you — today, tomorrow, and in every world where our story can exist.”';
+ const ring=document.getElementById('ring');ring.style.display='block';
+ document.getElementById('promise').textContent='Promise Made ❤️';
+ for(let i=0;i<28;i++) setTimeout(petal,i*35);
+});
+document.getElementById('secretBtn').addEventListener('click',()=>{
+ const m=document.getElementById('secretMessage');m.style.display='block';
+ document.getElementById('secretBtn').textContent='Secret Unlocked ✦';
+});
+const lb=document.getElementById('lightbox'), li=document.getElementById('lightImg');
+document.querySelectorAll('.gitem img').forEach(img=>img.addEventListener('click',()=>{li.src=img.src;lb.classList.add('open')}));
+document.getElementById('close').addEventListener('click',()=>lb.classList.remove('open'));
+lb.addEventListener('click',e=>{if(e.target===lb)lb.classList.remove('open')});
 </script>
 </body>
 </html>
