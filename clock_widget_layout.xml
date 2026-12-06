@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Kotak ini diberi padding dari kode supaya isinya selalu rasio 2:1 (sama dengan gambar tema 640x320) -->
+    <FrameLayout
+        android:id="@+id/cw_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <!-- Latar tema (digambar oleh WidgetArt.render) -->
+        <ImageView
+            android:id="@+id/cw_img"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Lexiaa Widget"
+            android:scaleType="fitXY" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="100">
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="20" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="60"
+                android:orientation="horizontal"
+                android:weightSum="100">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="38" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="58"
+                    android:orientation="vertical"
+                    android:weightSum="100">
+
+                    <TextClock
+                        android:id="@+id/cw_time"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="50"
+                        android:autoSizeMaxTextSize="60sp"
+                        android:autoSizeMinTextSize="8sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="serif"
+                        android:format12Hour="HH:mm:ss"
+                        android:format24Hour="HH:mm:ss"
+                        android:gravity="center_vertical|end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:shadowColor="#66A78BFA"
+                        android:shadowRadius="8"
+                        android:textColor="#FFFFFFFF"
+                        android:textStyle="bold|italic" />
+
+                    <TextClock
+                        android:id="@+id/cw_date"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="24"
+                        android:autoSizeMaxTextSize="24sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:fontFamily="serif"
+                        android:format12Hour="EEE, dd MMM yyyy"
+                        android:format24Hour="EEE, dd MMM yyyy"
+                        android:gravity="center_vertical|end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:shadowColor="#66A78BFA"
+                        android:shadowRadius="6"
+                        android:textColor="#FFEDE4FF"
+                        android:textStyle="italic" />
+
+                    <TextView
+                        android:id="@+id/cw_city"
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="26"
+                        android:autoSizeMaxTextSize="24sp"
+                        android:autoSizeMinTextSize="6sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:drawablePadding="4dp"
+                        android:fontFamily="serif"
+                        android:gravity="center_vertical|end"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="#FFD8C8FF"
+                        android:textStyle="italic" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="4" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="20" />
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

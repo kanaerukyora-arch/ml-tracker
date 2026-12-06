@@ -40,12 +40,12 @@ fun ExploreButton(onClick: () -> Unit) {
     }
 }
 
-private class Feature(val title: String, val desc: String, val closed: Boolean = false, val live: Boolean = false)
+private class Feature(val title: String, val desc: String, val closed: Boolean = false, val live: Boolean = false, val id: String = "")
 
 private val FEATURES = listOf(
     Feature("HD Status Video", "Keep your video sharp when posting to WhatsApp Status.", closed = true),
     Feature("Kalender", "Tanggal, hari libur, dan tanggal penting.", live = true),
-    Feature("Feature 3", "Coming Soon"),
+    Feature("Lexiaa Widget", "Widget jam real-time dengan banyak tema.", live = true, id = "widget"),
     Feature("Feature 4", "Coming Soon"),
     Feature("Feature 5", "Coming Soon"),
     Feature("Feature 6", "Coming Soon")
@@ -73,7 +73,7 @@ private fun ClosedDialog(onClose: () -> Unit) {
 }
 
 @Composable
-fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit) {
+fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit, onWidget: () -> Unit) {
     var showClosed by remember { mutableStateOf(false) }
     if (showClosed) ClosedDialog { showClosed = false }
     LazyColumn(
@@ -92,7 +92,7 @@ fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit) {
                         .then(
                             when {
                                 f.closed -> Modifier.clickable { showClosed = true }
-                                f.live -> Modifier.clickable { onKalender() }
+                                f.live -> Modifier.clickable { if (f.id == "widget") onWidget() else onKalender() }
                                 else -> Modifier.alpha(0.6f)
                             }
                         )
