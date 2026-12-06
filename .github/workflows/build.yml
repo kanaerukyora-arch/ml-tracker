@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Susun folder
         run: |
-          mkdir -p app/src/main/java/com/mltracker app/src/main/res/drawable-nodpi app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/layout app/src/main/res/xml app/src/main/res/raw
+          mkdir -p app/src/main/java/com/mltracker app/src/main/res/drawable-nodpi app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26 app/src/main/res/layout app/src/main/res/xml app/src/main/res/raw app/src/main/res/anim
           mv app_build.gradle.kts app/build.gradle.kts
           mv debug.keystore app/
           mv bg_ungu.jpg widget_art.png widget_preview.png flame_*.png tflame_*.png app/src/main/res/drawable-nodpi/
@@ -30,6 +30,11 @@ jobs:
           # gambar tema Lexiaa Widget (opsional): wt_anime_sakura.jpg, wt_cute_cat.png, dst
           for f in wt_*.jpg wt_*.jpeg wt_*.png; do [ -f "$f" ] && mv "$f" app/src/main/res/drawable-nodpi/; done || true
           mv streak_reminder.wav app/src/main/res/raw/
+          # tema karakter bergerak (Lexiaa Karakter): frame webp, layout, animasi fade, info widget
+          mv wc_*.webp app/src/main/res/drawable-nodpi/
+          mv cwc_*.xml app/src/main/res/layout/
+          mv cw_fade_in.xml cw_hold.xml app/src/main/res/anim/
+          mv widget_info_char.xml app/src/main/res/xml/
       - name: Naikkan versionCode otomatis
         run: sed -i "s/versionCode = [0-9]*/versionCode = $((100 + GITHUB_RUN_NUMBER))/" app/build.gradle.kts
       - uses: actions/setup-java@v4
