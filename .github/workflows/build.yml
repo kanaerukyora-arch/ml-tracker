@@ -25,10 +25,13 @@ jobs:
           mv clock_widget_layout.xml app/src/main/res/layout/
           mv widget_info_clock.xml app/src/main/res/xml/
           mv game_face.jpg app/src/main/res/drawable-nodpi/
+          mv merge_*.jpg app/src/main/res/drawable-nodpi/
           mv cw_pin_light.xml cw_pin_dark.xml app/src/main/res/drawable/
           # gambar tema Lexiaa Widget (opsional): wt_anime_sakura.jpg, wt_cute_cat.png, dst
           for f in wt_*.jpg wt_*.jpeg wt_*.png; do [ -f "$f" ] && mv "$f" app/src/main/res/drawable-nodpi/; done || true
           mv streak_reminder.wav app/src/main/res/raw/
+      - name: Naikkan versionCode otomatis
+        run: sed -i "s/versionCode = [0-9]*/versionCode = $((100 + GITHUB_RUN_NUMBER))/" app/build.gradle.kts
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
