@@ -21,6 +21,8 @@ h2{font:italic 700 28px Georgia,serif;margin:48px 0 16px}
 .c{background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:20px}
 .c b{display:block;font-size:17px;margin-bottom:4px}.c span{color:var(--soft);font-size:14px}
 ol{color:var(--soft);padding-left:20px}ol b{color:var(--tx)}
+#notes .n{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:14px 18px;margin-bottom:10px}
+#notes .n b{display:block}#notes .n small{color:var(--soft)}#notes .n p{margin:6px 0 0;white-space:pre-line;font-size:14px}
 footer{text-align:center;color:var(--soft);font-size:13px;padding:48px 0 40px}
 </style>
 </head>
@@ -41,7 +43,10 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:48px 0 40px}
 <div class="c"><b>🗓 Kalender</b><span>Kalender dengan hari libur nasional langsung di aplikasi.</span></div>
 <div class="c"><b>🕒 Lexiaa Widget</b><span>Widget jam realtime berdetik dengan banyak tema: Sakura, Japanese, Fantasy, dan lainnya.</span></div>
 <div class="c"><b>🐱 Virtual Pet</b><span>Rawat Mochi, kucing lucu yang bisa diajak main. Koinnya dari menit mainmu.</span></div>
+<div class="c"><b>🏃 Game</b><span>Mini game seru di dalam aplikasi, mulai dari Lari Wajah yang karakternya fotomu sendiri.</span></div>
 </div>
+
+<div id="notes-wrap" hidden><h2>Yang Baru</h2><div id="notes"></div></div>
 
 <h2>Cara Pasang</h2>
 <ol>
@@ -53,16 +58,28 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:48px 0 40px}
 <footer>Tombol unduh selalu mengarah ke versi terbaru.</footer>
 </div>
 <script>
-// Ambil info rilis terbaru dari GitHub; kalau gagal, tombol tetap jalan lewat link tetap di atas.
+// Ambil rilis terbaru dari GitHub; kalau gagal, tombol tetap jalan lewat link tetap di atas.
 (function(){
-  fetch("https://api.github.com/repos/kanaerukyora-arch/ml-tracker/releases/latest")
+  fetch("https://api.github.com/repos/kanaerukyora-arch/ml-tracker/releases?per_page=5")
     .then(function(r){return r.ok?r.json():Promise.reject()})
-    .then(function(d){
+    .then(function(list){
+      var d=list[0]; if(!d)return;
       var a=(d.assets||[]).filter(function(x){return /\.apk$/i.test(x.name)})[0];
-      if(!a)return;
-      document.getElementById("dl").href=a.browser_download_url;
-      var mb=(a.size/1048576).toFixed(1),t=new Date(d.published_at).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"});
-      document.getElementById("meta").textContent="Versi "+d.tag_name+" · "+mb+" MB · diperbarui "+t;
+      var fmt=function(s){return new Date(s).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})};
+      if(a){
+        document.getElementById("dl").href=a.browser_download_url;
+        document.getElementById("meta").textContent="Versi "+d.tag_name+" · "+(a.size/1048576).toFixed(1)+" MB · diperbarui "+fmt(d.published_at);
+      }
+      var box=document.getElementById("notes");
+      list.forEach(function(x){
+        if(!x.body)return;
+        var n=document.createElement("div");n.className="n";
+        var b=document.createElement("b");b.textContent="Versi "+x.tag_name;
+        var s=document.createElement("small");s.textContent=fmt(x.published_at);
+        var p=document.createElement("p");p.textContent=x.body;
+        n.appendChild(b);n.appendChild(s);n.appendChild(p);box.appendChild(n);
+      });
+      if(box.children.length)document.getElementById("notes-wrap").hidden=false;
     }).catch(function(){});
 })();
 </script>
