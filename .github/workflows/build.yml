@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    paths-ignore: ['docs/**']
+    paths-ignore: ['docs/**', 'index.html']
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,6 +24,7 @@ jobs:
           mv widget_info.xml file_paths.xml app/src/main/res/xml/
           mv clock_widget_layout.xml app/src/main/res/layout/
           mv widget_info_clock.xml app/src/main/res/xml/
+          mv game_face.jpg app/src/main/res/drawable-nodpi/
           mv cw_pin_light.xml cw_pin_dark.xml app/src/main/res/drawable/
           # gambar tema Lexiaa Widget (opsional): wt_anime_sakura.jpg, wt_cute_cat.png, dst
           for f in wt_*.jpg wt_*.jpeg wt_*.png; do [ -f "$f" ] && mv "$f" app/src/main/res/drawable-nodpi/; done || true
@@ -54,8 +55,9 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Lexiaa-Time.apk
           gh release create "v${{ github.run_number }}" Lexiaa-Time.apk --latest \
             --title "Lexiaa Time v${{ github.run_number }}" \
-            --notes "Build otomatis dari commit ${GITHUB_SHA::7}"
+            --notes "${COMMIT_MSG:-Build otomatis dari commit ${GITHUB_SHA::7}}"
