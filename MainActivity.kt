@@ -337,7 +337,7 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
     val ctx = LocalContext.current
     val today = LocalDate.now()
     var nav by remember { mutableIntStateOf(0) }
-    var page by remember { mutableIntStateOf(0) } // 0 = tab biasa, 1 = Explore Features, 2 = HD Status Video
+    var page by remember { mutableIntStateOf(0) } // 0 = tab biasa, 1 = Explore Features, 2 = Kalender
     var tab by remember { mutableIntStateOf(0) }
     var weekStart by remember { mutableStateOf(monday(today)) }
     var month by remember { mutableStateOf(YearMonth.now()) }
@@ -400,7 +400,7 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
         }
     }
 
-    BackHandler(enabled = page != 0) { page = 0 }
+    BackHandler(enabled = page != 0) { page = if (page == 2) 1 else 0 }
 
     ProvideTextStyle(TextStyle(color = Color.White, shadow = Shadow(Color(0xAAA78BFA), Offset.Zero, 14f))) {
     Box(Modifier.fillMaxSize()) {
@@ -410,7 +410,8 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val s = snap
-                if (page == 1) ExploreScreen(onBack = { page = 0 })
+                if (page == 2) KalenderScreen(onBack = { page = 1 })
+                else if (page == 1) ExploreScreen(onBack = { page = 0 }, onKalender = { page = 2 })
                 else if (nav == 3) AlarmScreen()
                 else if (nav == 4) LeaderboardScreen(
                     selApp, { selApp = it }, lb[selApp.key], me[selApp.key], loggedIn,

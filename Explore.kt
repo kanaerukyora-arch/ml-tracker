@@ -40,11 +40,11 @@ fun ExploreButton(onClick: () -> Unit) {
     }
 }
 
-private class Feature(val title: String, val desc: String, val closed: Boolean = false)
+private class Feature(val title: String, val desc: String, val closed: Boolean = false, val live: Boolean = false)
 
 private val FEATURES = listOf(
     Feature("HD Status Video", "Keep your video sharp when posting to WhatsApp Status.", closed = true),
-    Feature("Feature 2", "Coming Soon"),
+    Feature("Kalender", "Tanggal, hari libur, dan tanggal penting.", live = true),
     Feature("Feature 3", "Coming Soon"),
     Feature("Feature 4", "Coming Soon"),
     Feature("Feature 5", "Coming Soon"),
@@ -73,7 +73,7 @@ private fun ClosedDialog(onClose: () -> Unit) {
 }
 
 @Composable
-fun ExploreScreen(onBack: () -> Unit) {
+fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit) {
     var showClosed by remember { mutableStateOf(false) }
     if (showClosed) ClosedDialog { showClosed = false }
     LazyColumn(
@@ -89,7 +89,13 @@ fun ExploreScreen(onBack: () -> Unit) {
             item {
                 Glass(
                     Modifier.fillMaxWidth()
-                        .then(if (f.closed) Modifier.clickable { showClosed = true } else Modifier.alpha(0.6f))
+                        .then(
+                            when {
+                                f.closed -> Modifier.clickable { showClosed = true }
+                                f.live -> Modifier.clickable { onKalender() }
+                                else -> Modifier.alpha(0.6f)
+                            }
+                        )
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -97,10 +103,10 @@ fun ExploreScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 if (f.closed) "Discontinued" else f.desc,
-                                fontSize = 13.sp, color = if (f.closed) CLOSED_RED else GREEN
+                                fontSize = 13.sp, color = if (f.closed) CLOSED_RED else if (f.live) SOFT else GREEN
                             )
                         }
-                        if (f.closed) Text("›", fontSize = 24.sp, color = SOFT)
+                        if (f.closed || f.live) Text("›", fontSize = 24.sp, color = SOFT)
                     }
                 }
             }
