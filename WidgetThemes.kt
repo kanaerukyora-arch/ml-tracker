@@ -26,7 +26,7 @@ import kotlin.math.max
  *           Taruh file wt_anime_sakura.jpg di root repo -> tema otomatis muncul. Kalau file-nya
  *           belum ada, tema itu disembunyikan.
  * - dark  : true kalau gambarnya terang, supaya teks jam jadi gelap.
- * - frames: tema KARAKTER bergerak. Awalan nama file frame, mis. "wc_char_ice" -> wc_char_ice_0..5.webp
+ * - frames: tema KARAKTER (diam). Awalan nama file gambar, mis. "wc_char_ice" -> wc_char_ice_0.webp
  *           (latar transparan). Layout-nya cwc_<id>.xml. aw/ah = ukuran frame (untuk rasio),
  *           boxes = posisi teks jam/tanggal/kota sebagai pecahan frame (dipakai pratinjau di app).
  */
@@ -57,7 +57,7 @@ object WidgetThemes {
         WTheme("minimalist", "Minimalist", "Lainnya", paint = ::paintMinimal),
         WTheme("cute_cat", "Cute Cat", "Lainnya", image = "wt_cute_cat"),
         WTheme("sakura_petals", "Sakura Petals", "Bunga", paint = ::paintSakura),
-        // ---- tema karakter bergerak halus (latar transparan) ----
+        // ---- tema karakter (latar transparan) ----
         WTheme("char_ice", "Sakura Cat", "Karakter", frames = "wc_char_ice", aw = 720, ah = 540,
             boxes = arrayOf(
             floatArrayOf(0.6250f, 0.3386f, 0.9323f, 0.4828f),

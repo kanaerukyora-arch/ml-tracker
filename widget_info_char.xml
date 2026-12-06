@@ -3,6 +3,8 @@
     android:initialLayout="@layout/cwc_char_ice"
     android:minWidth="250dp"
     android:minHeight="200dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
     android:previewImage="@drawable/wc_char_ice_0"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="4"

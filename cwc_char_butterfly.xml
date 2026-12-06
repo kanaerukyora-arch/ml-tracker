@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lexiaa Widget tema karakter "Blue Butterfly": karakter bergerak halus (6 frame), jam/tanggal/kota realtime.
+<!-- Lexiaa Widget tema karakter "Blue Butterfly": karakter diam (latar transparan), jam/tanggal/kota realtime.
      File ini DIBUAT dari skrip; posisi teks = pecahan dari ukuran gambar (rasio 720:480). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/cw_root"
@@ -12,45 +12,12 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <ViewFlipper
-            android:id="@+id/cwc_flip"
+        <ImageView
+            android:id="@+id/cwc_f0"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:autoStart="true"
-            android:flipInterval="500"
-            android:inAnimation="@anim/cw_fade_in"
-            android:outAnimation="@anim/cw_hold">
-            <ImageView
-                android:id="@+id/cwc_f0"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="fitXY" />
-            <ImageView
-                android:id="@+id/cwc_f1"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="fitXY" />
-            <ImageView
-                android:id="@+id/cwc_f2"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="fitXY" />
-            <ImageView
-                android:id="@+id/cwc_f3"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="fitXY" />
-            <ImageView
-                android:id="@+id/cwc_f4"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="fitXY" />
-            <ImageView
-                android:id="@+id/cwc_f5"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="fitXY" />
-        </ViewFlipper>
+            android:contentDescription="Lexiaa Karakter"
+            android:scaleType="fitXY" />
 
         <LinearLayout
             android:layout_width="match_parent"

@@ -97,19 +97,13 @@ class LexiaaClockWidget : AppWidgetProvider() {
             return intArrayOf(padX.toInt(), padY.toInt(), padX.toInt(), padY.toInt())
         }
 
-        private val CHAR_FRAME_IDS = intArrayOf(
-            R.id.cwc_f0, R.id.cwc_f1, R.id.cwc_f2, R.id.cwc_f3, R.id.cwc_f4, R.id.cwc_f5
-        )
-
-        /** Widget tema karakter: 6 frame (ViewFlipper, fade halus) + jam/tanggal realtime (TextClock) + kota. */
+        /** Widget tema karakter: gambar karakter diam (latar transparan) + jam/tanggal realtime (TextClock) + kota. */
         private fun pushChar(ctx: Context, mgr: AppWidgetManager, id: Int, t: WTheme, open: PendingIntent) {
             val layout = ctx.resources.getIdentifier("cwc_" + t.id, "layout", ctx.packageName)
             if (layout == 0) return
             val rv = RemoteViews(ctx.packageName, layout)
-            for (i in CHAR_FRAME_IDS.indices) {
-                val res = ctx.resources.getIdentifier(t.frames + "_" + i, "drawable", ctx.packageName)
-                if (res != 0) rv.setImageViewResource(CHAR_FRAME_IDS[i], res)
-            }
+            val res = ctx.resources.getIdentifier(t.frames + "_0", "drawable", ctx.packageName)
+            if (res != 0) rv.setImageViewResource(R.id.cwc_f0, res)
             rv.setTextViewText(R.id.cwc_city, WidgetCity.full())
             val aspect = t.aw.toFloat() / t.ah.coerceAtLeast(1).toFloat()
             boxPadding(ctx, mgr, id, aspect)?.let { p -> rv.setViewPadding(R.id.cw_box, p[0], p[1], p[2], p[3]) }
@@ -152,7 +146,7 @@ class LexiaaClockWidget : AppWidgetProvider() {
 
 /**
  * Widget "Lexiaa Karakter": provider terpisah supaya ukuran awalnya lebih besar (4x3) agar teks di panel
- * terbaca. Isinya sama: tema karakter bergerak halus dengan jam, tanggal, dan lokasi realtime.
+ * terbaca. Isinya sama: tema karakter (latar transparan) dengan jam, tanggal, dan lokasi realtime.
  */
 class LexiaaCharWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
