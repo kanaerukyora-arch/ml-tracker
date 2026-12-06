@@ -20,7 +20,7 @@ import java.time.ZoneId
  * kalau alarm dipasang kurang dari 1 jam lagi). Ada hitung mundur dan tombol "Matikan".
  * - Alarm sekali: "Matikan" menonaktifkan alarm.
  * - Alarm berulang: "Matikan kali ini" hanya melewati satu kemunculan ini, alarmnya tetap aktif.
- * Notifikasi hilang sendiri begitu alarm berbunyi.
+ * Notifikasi tidak bisa dihapus: kalau digeser, langsung muncul lagi. Hilang sendiri begitu alarm berbunyi atau dimatikan.
  */
 object AlarmNotice {
     const val CHANNEL = "alarm_notice_v1"
@@ -30,6 +30,7 @@ object AlarmNotice {
     private const val LEAD_MS = 60 * 60_000L
     private const val REQ_SHOW = 200_000
     private const val REQ_OFF = 300_000
+    private const val REQ_DEL = 400_000
     private const val NOTIF_BASE = 6000
 
     /** Pasang alarm yang tembus Doze: exact kalau diizinkan, kalau tidak versi tidak tepat. */
@@ -97,6 +98,13 @@ object AlarmNotice {
                 .putExtra(AlarmScheduler.EXTRA_ID, a.id).putExtra(EXTRA_AT, triggerAt),
             fl
         )
+        // kalau notifikasi digeser/dihapus, langsung dimunculkan lagi selama alarm belum dimatikan
+        val del = PendingIntent.getBroadcast(
+            c, REQ_DEL + a.id,
+            Intent(c, AlarmNoticeReceiver::class.java).setAction(ACTION_SHOW)
+                .putExtra(AlarmScheduler.EXTRA_ID, a.id).putExtra(EXTRA_AT, triggerAt),
+            fl
+        )
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Alarm akan berbunyi jam $hhmm")
@@ -111,6 +119,7 @@ object AlarmNotice {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
+            .setDeleteIntent(del)
             .addAction(0, if (repeat) "Matikan kali ini" else "Matikan", off)
             .build()
         nm.notify(NOTIF_BASE + a.id, n)
@@ -124,7 +133,7 @@ class AlarmNoticeReceiver : BroadcastReceiver() {
         val a = AlarmStore.get(ctx, id) ?: return
         when (intent.action) {
             AlarmNotice.ACTION_SHOW -> {
-                if (a.enabled && at > System.currentTimeMillis()) AlarmNotice.show(ctx, a, at)
+                if (a.enabled && at > System.currentTimeMillis() && at > a.skipUntil) AlarmNotice.show(ctx, a, at)
             }
             AlarmNotice.ACTION_OFF -> {
                 val hhmm = "%02d:%02d".format(a.hour, a.minute)

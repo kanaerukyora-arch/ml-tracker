@@ -32,15 +32,33 @@ object Tracker {
         val events = usm.queryEvents(from - 6 * 3600_000L, to)
         val e = UsageEvents.Event()
         val raw = mutableListOf<LongArray>()
+        // Aplikasi seperti TikTok punya banyak activity (splash, feed, komentar, profil, dll). Saat pindah
+        // antar-activity urutannya: A paused -> B resumed -> A stopped. Kalau cuma pakai satu penanda
+        // "start", STOPPED milik A menutup sesi B dan sisa waktunya hilang. Jadi catat SEMUA activity
+        // yang sedang tampil; sesi baru selesai kalau sudah tidak ada yang tampil.
+        val active = mutableSetOf<String>()
         var start = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
+            // layar mati / HP mati: tutup sesi yang masih terbuka (jaga-jaga kalau event STOPPED tidak datang)
+            if (e.eventType == 16 || e.eventType == 26) { // SCREEN_NON_INTERACTIVE, DEVICE_SHUTDOWN
+                if (start != 0L) { raw.add(longArrayOf(start, e.timeStamp)); start = 0L }
+                active.clear()
+                continue
+            }
             if (e.packageName !in app.pkgs) continue
+            val cls = e.className ?: ""
             when (e.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> if (start == 0L) start = e.timeStamp
+                UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    if (active.isEmpty() && start == 0L) start = e.timeStamp
+                    active.add(cls)
+                }
                 UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> if (start != 0L) {
-                    raw.add(longArrayOf(start, e.timeStamp)); start = 0L
+                UsageEvents.Event.ACTIVITY_STOPPED -> {
+                    active.remove(cls)
+                    if (active.isEmpty() && start != 0L) {
+                        raw.add(longArrayOf(start, e.timeStamp)); start = 0L
+                    }
                 }
             }
         }
@@ -89,15 +107,17 @@ object Tracker {
         val now = System.currentTimeMillis()
         val events = usm.queryEvents(now - 6 * 3600_000L, now)
         val e = UsageEvents.Event()
-        var playing = false
+        val active = mutableSetOf<String>() // sama seperti sessions(): pantau semua activity yang tampil
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
+            if (e.eventType == 16 || e.eventType == 26) { active.clear(); continue }
             if (e.packageName !in app.pkgs) continue
-            if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) playing = true
+            val cls = e.className ?: ""
+            if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED) active.add(cls)
             if (e.eventType == UsageEvents.Event.ACTIVITY_PAUSED ||
-                e.eventType == UsageEvents.Event.ACTIVITY_STOPPED) playing = false
+                e.eventType == UsageEvents.Event.ACTIVITY_STOPPED) active.remove(cls)
         }
-        return playing
+        return active.isNotEmpty()
     }
 }
 

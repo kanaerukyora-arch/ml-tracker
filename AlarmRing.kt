@@ -157,13 +157,7 @@ class AlarmService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        // getar kekuatan penuh (255) dan hampir tanpa jeda: 1200 ms nyala, 80 ms jeda
-        val timings = longArrayOf(0, 1200, 80)
-        val effect = if (v.hasAmplitudeControl())
-            VibrationEffect.createWaveform(timings, intArrayOf(0, 255, 0), 0)
-        else
-            VibrationEffect.createWaveform(timings, 0)
-        v.vibrate(effect, aa)
+        v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 900, 500), 0), aa)
     }
 
     private fun releaseRinging() {
