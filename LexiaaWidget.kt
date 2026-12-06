@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -46,6 +47,7 @@ import java.util.Locale
 
 private val lwClock = DateTimeFormatter.ofPattern("HH:mm:ss")
 private val lwDate = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", Locale("id", "ID"))
+private val lwDateLong = DateTimeFormatter.ofPattern("EEEE, dd MMMM yyyy", Locale("id", "ID"))
 private val LW_PURPLE = Color(0xFFC084FC)
 private val LW_DARK_TEXT = Color(0xFF1A0F3D)
 
@@ -101,7 +103,7 @@ fun LexiaaWidgetScreen(onBack: () -> Unit) {
                                 ask = false
                                 val ok = LexiaaClockWidget.requestPin(ctx, picked)
                                 val msg = if (ok) "Konfirmasi di layar, lalu atur posisi widget di beranda."
-                                else "HP ini tidak mendukung pasang otomatis. Tekan lama layar utama > Widget > Lexiaa Widget."
+                                else "HP ini tidak mendukung pasang otomatis. Tekan lama layar utama > Widget > ${if (picked.frames != null) "Lexiaa Karakter" else "Lexiaa Widget"}."
                                 Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
                             },
                             modifier = Modifier.weight(1f)
@@ -179,6 +181,7 @@ private fun ThemeArt(
 ) {
     val tc = if (t.dark) LW_DARK_TEXT else Color.White
     val noGlow = if (t.dark) TextStyle(shadow = Shadow(Color.Transparent, Offset.Zero, 0f)) else TextStyle()
+    if (t.frames != null) { CharArt(t, bmp, time, date, modifier); return }
     Box(modifier.aspectRatio(2f).background(Color(0xFF1A0F3D))) {
         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         Column(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), horizontalAlignment = Alignment.End) {
@@ -194,6 +197,39 @@ private fun ThemeArt(
                 "● $city", fontSize = (timeSize.value * 0.48f).sp, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic,
                 color = tc.copy(alpha = 0.85f), maxLines = 1, softWrap = false, style = noGlow
             )
+        }
+    }
+}
+
+/** Pratinjau tema karakter: frame transparan + jam/tanggal/kota di posisi panelnya. */
+@Composable
+private fun CharArt(t: WTheme, bmp: ImageBitmap?, time: String, date: String, modifier: Modifier = Modifier) {
+    val boxes = t.boxes ?: return
+    val dateLong = remember(date) { LocalDateTime.now().format(lwDateLong) }
+    val place = remember { WidgetCity.full() }
+    val texts = listOf(time, dateLong, place)
+    val serif = t.id == "char_butterfly"
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.aspectRatio(t.aw.toFloat() / t.ah.toFloat()).background(Color(0xFF1A0F3D))) {
+        val w = maxWidth
+        val h = maxHeight
+        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        boxes.forEachIndexed { i, b ->
+            val bw = w * (b[2] - b[0])
+            val bh = h * (b[3] - b[1])
+            val size = minOf(bh * 0.6f, bw / (texts[i].length.coerceAtLeast(1) * 0.55f))
+            Box(
+                Modifier.offset(x = w * b[0], y = h * b[1]).size(bw, bh),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    texts[i], fontSize = with(density) { size.toSp() }, color = Color.White,
+                    fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
+                    fontFamily = if (serif) FontFamily.Serif else FontFamily.SansSerif,
+                    fontStyle = if (!serif && t.id != "char_pink") FontStyle.Italic else FontStyle.Normal,
+                    maxLines = 1, softWrap = false
+                )
+            }
         }
     }
 }

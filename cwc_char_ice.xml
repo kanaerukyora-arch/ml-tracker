@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lexiaa Widget tema karakter "Sakura Cat": karakter bergerak halus (6 frame), jam/tanggal/kota realtime.
+     File ini DIBUAT dari skrip; posisi teks = pecahan dari ukuran gambar (rasio 720:540). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Kotak diberi padding dari kode supaya isinya selalu rasio 720:540 -->
+    <FrameLayout
+        android:id="@+id/cw_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ViewFlipper
+            android:id="@+id/cwc_flip"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:autoStart="true"
+            android:flipInterval="500"
+            android:inAnimation="@anim/cw_fade_in"
+            android:outAnimation="@anim/cw_hold">
+            <ImageView
+                android:id="@+id/cwc_f0"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY" />
+            <ImageView
+                android:id="@+id/cwc_f1"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY" />
+            <ImageView
+                android:id="@+id/cwc_f2"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY" />
+            <ImageView
+                android:id="@+id/cwc_f3"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY" />
+            <ImageView
+                android:id="@+id/cwc_f4"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY" />
+            <ImageView
+                android:id="@+id/cwc_f5"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY" />
+        </ViewFlipper>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="338.58" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="144.20"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="625.00" />
+                <TextClock
+                    android:id="@+id/cwc_time"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="307.32"
+                    android:autoSizeMaxTextSize="90sp"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif"
+                    android:format12Hour="HH:mm:ss"
+                    android:format24Hour="HH:mm:ss"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#99BFE0FF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="8"
+                    android:textColor="#FFFFFFFF"
+                    android:textStyle="bold|italic" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="67.68" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="471.45" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="55.25"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="680.25" />
+                <TextClock
+                    android:id="@+id/cwc_date"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="225.83"
+                    android:autoSizeMaxTextSize="30sp"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-medium"
+                    android:format12Hour="EEEE, dd MMMM yyyy"
+                    android:format24Hour="EEEE, dd MMMM yyyy"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#99BFE0FF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="5"
+                    android:textColor="#FFFFFFFF"
+                    android:textStyle="italic" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="93.92" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="532.23" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="55.25"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="714.78" />
+                <TextView
+                    android:id="@+id/cwc_city"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="158.84"
+                    android:autoSizeMaxTextSize="30sp"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#99BFE0FF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="5"
+                    android:textColor="#FFFFFFFF"
+                    android:textStyle="italic" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="126.38" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>

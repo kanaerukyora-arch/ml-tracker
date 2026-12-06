@@ -13,6 +13,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import java.util.Locale
 import java.util.Random
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
@@ -25,6 +26,9 @@ import kotlin.math.max
  *           Taruh file wt_anime_sakura.jpg di root repo -> tema otomatis muncul. Kalau file-nya
  *           belum ada, tema itu disembunyikan.
  * - dark  : true kalau gambarnya terang, supaya teks jam jadi gelap.
+ * - frames: tema KARAKTER bergerak. Awalan nama file frame, mis. "wc_char_ice" -> wc_char_ice_0..5.webp
+ *           (latar transparan). Layout-nya cwc_<id>.xml. aw/ah = ukuran frame (untuk rasio),
+ *           boxes = posisi teks jam/tanggal/kota sebagai pecahan frame (dipakai pratinjau di app).
  */
 class WTheme(
     val id: String,
@@ -32,11 +36,15 @@ class WTheme(
     val cat: String,
     val dark: Boolean = false,
     val image: String? = null,
-    val paint: ((Canvas, Float, Float) -> Unit)? = null
+    val paint: ((Canvas, Float, Float) -> Unit)? = null,
+    val frames: String? = null,
+    val aw: Int = 0,
+    val ah: Int = 0,
+    val boxes: Array<FloatArray>? = null
 )
 
 object WidgetThemes {
-    val CATS = listOf("Semua", "Anime", "Fantasy", "Bunga", "Lainnya")
+    val CATS = listOf("Semua", "Karakter", "Anime", "Fantasy", "Bunga", "Lainnya")
 
     val ALL: List<WTheme> = listOf(
         WTheme("anime_sakura", "Anime Sakura", "Anime", image = "wt_anime_sakura"),
@@ -48,7 +56,32 @@ object WidgetThemes {
         WTheme("dream_sky", "Dream Sky", "Fantasy", paint = ::paintDreamSky),
         WTheme("minimalist", "Minimalist", "Lainnya", paint = ::paintMinimal),
         WTheme("cute_cat", "Cute Cat", "Lainnya", image = "wt_cute_cat"),
-        WTheme("sakura_petals", "Sakura Petals", "Bunga", paint = ::paintSakura)
+        WTheme("sakura_petals", "Sakura Petals", "Bunga", paint = ::paintSakura),
+        // ---- tema karakter bergerak halus (latar transparan) ----
+        WTheme("char_ice", "Sakura Cat", "Karakter", frames = "wc_char_ice", aw = 720, ah = 540,
+            boxes = arrayOf(
+            floatArrayOf(0.6250f, 0.3386f, 0.9323f, 0.4828f),
+            floatArrayOf(0.6802f, 0.4715f, 0.9061f, 0.5267f),
+            floatArrayOf(0.7148f, 0.5322f, 0.8736f, 0.5875f)
+            )),
+        WTheme("char_gothic", "Dark Bandage", "Karakter", frames = "wc_char_gothic", aw = 720, ah = 480,
+            boxes = arrayOf(
+            floatArrayOf(0.5827f, 0.4752f, 0.9245f, 0.6352f),
+            floatArrayOf(0.6562f, 0.6292f, 0.8724f, 0.6921f),
+            floatArrayOf(0.6934f, 0.6970f, 0.8626f, 0.7629f)
+            )),
+        WTheme("char_pink", "Pink Scarf", "Karakter", frames = "wc_char_pink", aw = 720, ah = 480,
+            boxes = arrayOf(
+            floatArrayOf(0.6022f, 0.4484f, 0.9427f, 0.6112f),
+            floatArrayOf(0.6641f, 0.6030f, 0.9036f, 0.6646f),
+            floatArrayOf(0.7031f, 0.6836f, 0.8724f, 0.7422f)
+            )),
+        WTheme("char_butterfly", "Blue Butterfly", "Karakter", frames = "wc_char_butterfly", aw = 720, ah = 480,
+            boxes = arrayOf(
+            floatArrayOf(0.5794f, 0.4847f, 0.9017f, 0.6334f),
+            floatArrayOf(0.6673f, 0.6311f, 0.8802f, 0.6941f),
+            floatArrayOf(0.7064f, 0.7031f, 0.8581f, 0.7617f)
+            ))
     )
 
     /** Tema yang benar-benar bisa dipakai (vektor, atau gambarnya sudah ada di app). */
@@ -67,6 +100,15 @@ object WidgetCity {
         val city = id.substringAfterLast('/').replace('_', ' ')
         return city.ifBlank { id }
     }
+
+    /** "Jakarta, Indonesia": kota dari zona waktu + negara dari wilayah zona waktu itu (tanpa izin lokasi). */
+    fun full(): String {
+        val city = name()
+        val region = try { android.icu.util.TimeZone.getRegion(TimeZone.getDefault().id) } catch (e: Exception) { "" }
+        if (region.isNullOrBlank() || region == "001" || region == "ZZ") return city
+        val country = Locale("", region).getDisplayCountry(Locale("id", "ID"))
+        return if (country.isBlank()) city else "$city, $country"
+    }
 }
 
 object WidgetArt {
@@ -77,13 +119,27 @@ object WidgetArt {
 
     fun available(ctx: Context, t: WTheme): Boolean {
         if (t.paint != null) return true
+        if (t.frames != null) {
+            return resId(ctx, t.frames + "_0") != 0 &&
+                ctx.resources.getIdentifier("cwc_" + t.id, "layout", ctx.packageName) != 0
+        }
         val img = t.image ?: return false
         return resId(ctx, img) != 0
     }
 
     /** Bitmap kecil untuk kartu pratinjau (di-cache). */
     fun preview(ctx: Context, t: WTheme, w: Int, h: Int): Bitmap =
-        previews.getOrPut("${t.id}_$w") { render(ctx, t, w, h) }
+        previews.getOrPut("${t.id}_$w") { if (t.frames != null) frameBitmap(ctx, t, w) else render(ctx, t, w, h) }
+
+    /** Frame pertama tema karakter (latar transparan), diperkecil ke lebar [w]. */
+    private fun frameBitmap(ctx: Context, t: WTheme, w: Int): Bitmap {
+        val b = BitmapFactory.decodeResource(ctx.resources, resId(ctx, t.frames + "_0"))
+            ?: return Bitmap.createBitmap(w, (w * t.ah / t.aw.coerceAtLeast(1)).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val h = (w.toLong() * b.height / b.width).toInt().coerceAtLeast(1)
+        val out = Bitmap.createScaledBitmap(b, w, h, true)
+        if (out !== b) b.recycle()
+        return out
+    }
 
     /** Gambar latar widget: seni tema + bayangan gelap di sisi kanan (supaya jam terbaca) + sudut membulat. */
     fun render(ctx: Context, t: WTheme, w: Int, h: Int): Bitmap {
