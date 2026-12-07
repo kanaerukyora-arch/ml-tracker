@@ -12,6 +12,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import java.time.Instant
 import java.time.ZoneId
 
@@ -27,6 +28,7 @@ object AlarmNotice {
     const val ACTION_SHOW = "com.mltracker.ALARM_NOTICE_SHOW"
     const val ACTION_OFF = "com.mltracker.ALARM_NOTICE_OFF"
     const val EXTRA_AT = "notice_at"
+    const val KEY_CODE = "notice_code"
     private const val LEAD_MS = 60 * 60_000L
     private const val REQ_SHOW = 200_000
     private const val REQ_OFF = 300_000
@@ -79,7 +81,7 @@ object AlarmNotice {
         nm.createNotificationChannel(ch)
     }
 
-    fun show(c: Context, a: AlarmItem, triggerAt: Long) {
+    fun show(c: Context, a: AlarmItem, triggerAt: Long, wrong: Boolean = false) {
         val nm = c.getSystemService(NotificationManager::class.java)
         ensureChannel(nm)
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return
@@ -92,11 +94,13 @@ object AlarmNotice {
             Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             fl
         )
+        // mode kode: PendingIntent harus MUTABLE supaya sistem bisa menyisipkan teks yang diketik di notifikasi
+        val offFl = if (a.needCode) PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT else fl
         val off = PendingIntent.getBroadcast(
             c, REQ_OFF + a.id,
             Intent(c, AlarmNoticeReceiver::class.java).setAction(ACTION_OFF)
                 .putExtra(AlarmScheduler.EXTRA_ID, a.id).putExtra(EXTRA_AT, triggerAt),
-            fl
+            offFl
         )
         // kalau notifikasi digeser/dihapus, langsung dimunculkan lagi selama alarm belum dimatikan
         val del = PendingIntent.getBroadcast(
@@ -105,10 +109,16 @@ object AlarmNotice {
                 .putExtra(AlarmScheduler.EXTRA_ID, a.id).putExtra(EXTRA_AT, triggerAt),
             fl
         )
-        val n = NotificationCompat.Builder(c, CHANNEL)
+        val code = if (a.needCode) AlarmKey.codeFor(c, a.id, triggerAt) else ""
+        val offLabel = if (repeat) "Matikan kali ini" else "Matikan"
+        val codeText = (if (wrong) "Kode salah! " else "") + "Masukkan kode berikut! $code"
+        val b = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Alarm akan berbunyi jam $hhmm")
-            .setContentText(if (a.label.isBlank()) "Hitung mundur sampai alarm berbunyi" else a.label)
+            .setContentText(
+                if (a.needCode) codeText
+                else if (a.label.isBlank()) "Hitung mundur sampai alarm berbunyi" else a.label
+            )
             .setWhen(triggerAt)
             .setShowWhen(true)
             .setUsesChronometer(true)
@@ -120,9 +130,15 @@ object AlarmNotice {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setDeleteIntent(del)
-            .addAction(0, if (repeat) "Matikan kali ini" else "Matikan", off)
-            .build()
-        nm.notify(NOTIF_BASE + a.id, n)
+        if (a.needCode) {
+            // tombol Matikan membuka kolom ketik + keyboard di notifikasi; harus mengetik kode yang tertulis
+            b.setStyle(NotificationCompat.BigTextStyle().bigText(codeText))
+            val ri = RemoteInput.Builder(KEY_CODE).setLabel("Ketik kode di sini").build()
+            b.addAction(NotificationCompat.Action.Builder(0, offLabel, off).addRemoteInput(ri).build())
+        } else {
+            b.addAction(0, offLabel, off)
+        }
+        nm.notify(NOTIF_BASE + a.id, b.build())
     }
 }
 
@@ -136,6 +152,15 @@ class AlarmNoticeReceiver : BroadcastReceiver() {
                 if (a.enabled && at > System.currentTimeMillis() && at > a.skipUntil) AlarmNotice.show(ctx, a, at)
             }
             AlarmNotice.ACTION_OFF -> {
+                if (a.needCode) {
+                    // harus mengetik kode yang tertulis di notifikasi; salah/kosong -> notifikasi dimunculkan lagi
+                    val typed = RemoteInput.getResultsFromIntent(intent)
+                        ?.getCharSequence(AlarmNotice.KEY_CODE)?.toString() ?: ""
+                    if (!AlarmKey.matches(typed, AlarmKey.codeFor(ctx, id, at))) {
+                        AlarmNotice.show(ctx, a, at, wrong = typed.isNotBlank())
+                        return
+                    }
+                }
                 val hhmm = "%02d:%02d".format(a.hour, a.minute)
                 if (a.days == 0) {
                     AlarmStore.save(ctx, a.copy(enabled = false))

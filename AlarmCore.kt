@@ -34,17 +34,20 @@ data class AlarmItem(
     val toneName: String = "",
     val snooze: Int = 5,
     /** Kemunculan alarm berulang yang waktunya <= nilai ini (epoch ms) dilewati (dari tombol notifikasi). */
-    val skipUntil: Long = 0L
+    val skipUntil: Long = 0L,
+    /** true = alarm hanya bisa dimatikan dengan mengetik kode acak (lihat AlarmKey). */
+    val needCode: Boolean = false
 )
 
 private fun AlarmItem.toJson(): JSONObject = JSONObject()
     .put("id", id).put("h", hour).put("m", minute).put("d", days)
     .put("on", enabled).put("label", label).put("tone", tone)
-    .put("tn", toneName).put("sn", snooze).put("sk", skipUntil)
+    .put("tn", toneName).put("sn", snooze).put("sk", skipUntil).put("kc", needCode)
 
 private fun JSONObject.toAlarm() = AlarmItem(
     getInt("id"), getInt("h"), getInt("m"), optInt("d", 0), optBoolean("on", true),
-    optString("label", ""), optString("tone", "b0"), optString("tn", ""), optInt("sn", 5), optLong("sk", 0L)
+    optString("label", ""), optString("tone", "b0"), optString("tn", ""), optInt("sn", 5), optLong("sk", 0L),
+    optBoolean("kc", false)
 )
 
 object AlarmStore {
@@ -74,7 +77,8 @@ object AlarmStore {
             return AlarmItem(
                 TEST_ID, now.hour, now.minute, label = "Tes alarm",
                 tone = l.firstOrNull { it.enabled }?.tone ?: "b0",
-                toneName = l.firstOrNull { it.enabled }?.toneName ?: "", snooze = 1
+                toneName = l.firstOrNull { it.enabled }?.toneName ?: "", snooze = 1,
+                needCode = l.firstOrNull { it.enabled }?.needCode ?: false
             )
         }
         return l.firstOrNull { it.id == id }
@@ -90,6 +94,39 @@ object AlarmStore {
     }
 
     fun nextId(c: Context): Int = (all(c).maxOfOrNull { it.id } ?: 0) + 1
+}
+
+/**
+ * Kode acak untuk mematikan alarm mode "harus ketik": 4 karakter huruf besar/angka campur.
+ * Huruf/angka yang mirip (I, L, O, 0, 1) dibuang supaya tidak salah baca.
+ */
+object AlarmKey {
+    const val LENGTH = 4
+    private const val ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+    /** Kode baru yang acak (dipakai saat alarm berbunyi). */
+    fun generate(): String {
+        val r = java.security.SecureRandom()
+        return String(CharArray(LENGTH) { ALPHABET[r.nextInt(ALPHABET.length)] })
+    }
+
+    /**
+     * Kode untuk notifikasi 1 jam sebelum alarm. Dihitung dari garam acak milik app + id alarm + waktu bunyi,
+     * jadi acak dan beda tiap alarm, tapi bisa dihitung ulang persis sama saat kode diketik (tanpa disimpan).
+     */
+    fun codeFor(c: Context, id: Int, at: Long): String {
+        val p = c.getSharedPreferences("alarm_key", Context.MODE_PRIVATE)
+        var salt = p.getLong("salt", 0L)
+        if (salt == 0L) {
+            salt = java.security.SecureRandom().nextLong()
+            p.edit().putLong("salt", salt).apply()
+        }
+        val r = java.util.Random(salt xor (id.toLong() * 1_000_003L) xor (at / 1000L))
+        return String(CharArray(LENGTH) { ALPHABET[r.nextInt(ALPHABET.length)] })
+    }
+
+    fun matches(input: String, code: String) =
+        code.isNotEmpty() && input.trim().equals(code, ignoreCase = true)
 }
 
 object AlarmScheduler {
@@ -207,7 +244,8 @@ object AlarmSound {
         "Digital Beep", "Sirene", "Bel Klasik", "Pulse Cepat", "Melodi Pagi",
         "Alarm Kebakaran (Keras)", "Sirene Polisi (Keras)", "Air Raid (Keras)",
         "Weker Palu (Keras)", "Klakson Darurat (Keras)", "Anti Tidur (Paling Berisik)",
-        "Pecah Gendang (Bar-bar)", "Gempa Bumi (Bar-bar)", "Kiamat (Paling Bar-bar)"
+        "Pecah Gendang (Bar-bar)", "Gempa Bumi (Bar-bar)", "Kiamat (Paling Bar-bar)",
+        "Bangun Paksa (Ekstrem)", "Neraka Dunia (Ekstrem)"
     )
     private const val SR = 22050
     private var preview: MediaPlayer? = null
@@ -297,10 +335,26 @@ object AlarmSound {
             sil(100)
         )
         // Kiamat: rendah sumbang vs tinggi sumbang bergantian, ditutup sapuan panjang
-        else -> cat(
+        13 -> cat(
             rep(6, cat(seg2(700.0, 740.0, 120), seg2(2600.0, 2750.0, 120))),
             seg(400.0, 3200.0, 500),
             sil(100)
+        )
+        // Bangun Paksa: dua nada sumbang tinggi ganti-ganti cepat nyaris tanpa jeda + sapuan lebar
+        14 -> cat(
+            rep(8, cat(seg2(2800.0, 2990.0, 90), seg2(3500.0, 3700.0, 90))),
+            seg(500.0, 3600.0, 250), seg(3600.0, 500.0, 250),
+            sil(40)
+        )
+        // Neraka Dunia: empat nada sumbang (rendah sampai tinggi) bergantian, sapuan super lebar, rentetan 3 kHz
+        else -> cat(
+            rep(4, cat(
+                seg2(900.0, 960.0, 110), seg2(2400.0, 2570.0, 110),
+                seg2(3300.0, 3520.0, 110), seg2(1500.0, 1610.0, 110)
+            )),
+            rep(2, cat(seg(300.0, 3800.0, 200), seg(3800.0, 300.0, 200))),
+            rep(6, seg2(3100.0, 3290.0, 60)),
+            sil(40)
         )
     }
 

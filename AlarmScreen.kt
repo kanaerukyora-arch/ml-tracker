@@ -231,7 +231,7 @@ fun AlarmScreen() {
                         )
                         val sub = if (a.label.isBlank()) daysText(a.days) else "${a.label} · ${daysText(a.days)}"
                         Text(sub, fontSize = 13.sp, color = SOFT)
-                        Text(toneText(a), fontSize = 12.sp, color = SOFT)
+                        Text(toneText(a) + if (a.needCode) " · Pakai kode" else "", fontSize = 12.sp, color = SOFT)
                     }
                     Switch(checked = a.enabled, onCheckedChange = { on ->
                         val u = a.copy(enabled = on, skipUntil = 0L)
@@ -261,6 +261,7 @@ fun AlarmEditor(
     var tone by remember { mutableStateOf(init.tone) }
     var toneName by remember { mutableStateOf(init.toneName) }
     var snooze by remember { mutableIntStateOf(init.snooze) }
+    var needCode by remember { mutableStateOf(init.needCode) }
     var previewing by remember { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(true) } // true = ketik jam manual, false = jam putar
 
@@ -325,19 +326,44 @@ fun AlarmEditor(
                 value = label, onValueChange = { label = it.take(40) },
                 label = { Text("Label (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
             )
-            Spacer(Modifier.height(12.dp))
-            Text("Tunda (snooze)", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(5, 10, 15).forEach { m ->
-                    FilterChip(selected = snooze == m, onClick = { snooze = m }, label = { Text("$m menit") })
+            if (!needCode) {
+                Spacer(Modifier.height(12.dp))
+                Text("Tunda (snooze)", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 15).forEach { m ->
+                        FilterChip(selected = snooze == m, onClick = { snooze = m }, label = { Text("$m menit") })
+                    }
                 }
             }
         }
 
         Glass(Modifier.fillMaxWidth()) {
+            Text("Cara mematikan alarm", fontWeight = FontWeight.Bold)
+            Text("Dua-duanya berbunyi terus sampai kamu matikan sendiri.", fontSize = 12.sp, color = SOFT)
+            Row(
+                Modifier.fillMaxWidth().clickable { needCode = false },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = !needCode, onClick = { needCode = false })
+                Text("Bisa dimatikan langsung (ada tombol Tunda)", Modifier.weight(1f))
+            }
+            Row(
+                Modifier.fillMaxWidth().clickable { needCode = true },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RadioButton(selected = needCode, onClick = { needCode = true })
+                Text("Harus ketik kode acak (${AlarmKey.LENGTH} huruf/angka)", Modifier.weight(1f))
+            }
+            if (needCode) Text(
+                "Kode beda tiap alarm dan tampil di layar saat alarm berbunyi. Tanpa tombol Tunda. Di notifikasi 1 jam sebelumnya, tombol Matikan juga minta kode.",
+                fontSize = 12.sp, color = SOFT
+            )
+        }
+
+        Glass(Modifier.fillMaxWidth()) {
             Text("Dering", fontWeight = FontWeight.Bold)
-            Text("Volume alarm otomatis dimaksimalkan saat berdering.", fontSize = 12.sp, color = SOFT)
+            Text("Volume alarm otomatis dimaksimalkan dan dijaga terus saat berdering. Tidak berhenti sendiri.", fontSize = 12.sp, color = SOFT)
             AlarmSound.names.forEachIndexed { i, name ->
                 val t = "b$i"
                 Row(
@@ -368,7 +394,7 @@ fun AlarmEditor(
                 onSave(
                     init.copy(
                         hour = ts.hour, minute = ts.minute, days = days, enabled = true,
-                        label = label.trim(), tone = tone, toneName = toneName, snooze = snooze
+                        label = label.trim(), tone = tone, toneName = toneName, snooze = snooze, needCode = needCode
                     )
                 )
             }, modifier = Modifier.weight(1f)) { Text("Simpan") }
