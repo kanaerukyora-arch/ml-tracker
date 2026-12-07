@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -205,10 +207,11 @@ private fun ThemeArt(
 @Composable
 private fun CharArt(t: WTheme, bmp: ImageBitmap?, time: String, date: String, modifier: Modifier = Modifier) {
     val boxes = t.boxes ?: return
+    val clk = t.clock
     val dateLong = remember(date) { LocalDateTime.now().format(lwDateLong) }
     val place = remember { WidgetCity.full() }
-    val texts = listOf(time, dateLong, place)
-    val serif = t.id == "char_butterfly"
+    val texts = if (clk != null) listOf(dateLong, place) else listOf(time, dateLong, place)
+    val serif = t.id == "char_butterfly" || clk != null
     val density = LocalDensity.current
     BoxWithConstraints(modifier.aspectRatio(t.aw.toFloat() / t.ah.toFloat()).background(Color(0xFF1A0F3D))) {
         val w = maxWidth
@@ -220,15 +223,27 @@ private fun CharArt(t: WTheme, bmp: ImageBitmap?, time: String, date: String, mo
             val size = minOf(bh * 0.6f, bw / (texts[i].length.coerceAtLeast(1) * 0.55f))
             Box(
                 Modifier.offset(x = w * b[0], y = h * b[1]).size(bw, bh),
-                contentAlignment = Alignment.Center
+                contentAlignment = if (clk != null) Alignment.CenterStart else Alignment.Center
             ) {
                 Text(
                     texts[i], fontSize = with(density) { size.toSp() }, color = Color.White,
-                    fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (i == 0 && clk == null) FontWeight.Bold else FontWeight.Medium,
                     fontFamily = if (serif) FontFamily.Serif else FontFamily.SansSerif,
                     fontStyle = if (!serif && t.id != "char_pink") FontStyle.Italic else FontStyle.Normal,
                     maxLines = 1, softWrap = false
                 )
+            }
+        }
+        if (clk != null) {
+            // jarum analog berputar sesuai waktu sekarang (pratinjau di app ikut berdetik tiap detik)
+            val n = remember(time) { LocalDateTime.now() }
+            val sec = n.second.toFloat()
+            val min = n.minute + sec / 60f
+            val hr = (n.hour % 12) + min / 60f
+            Box(Modifier.offset(x = w * clk[0], y = h * clk[1]).size(w * clk[2], h * clk[3])) {
+                Image(painterResource(R.drawable.wt_ana_hand_hour), null, Modifier.fillMaxSize().rotate(hr * 30f))
+                Image(painterResource(R.drawable.wt_ana_hand_minute), null, Modifier.fillMaxSize().rotate(min * 6f))
+                Image(painterResource(R.drawable.wt_ana_hand_second), null, Modifier.fillMaxSize().rotate(sec * 6f))
             }
         }
     }

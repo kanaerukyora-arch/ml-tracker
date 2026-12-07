@@ -29,6 +29,9 @@ import kotlin.math.max
  * - frames: tema KARAKTER (diam). Awalan nama file gambar, mis. "wc_char_ice" -> wc_char_ice_0.webp
  *           (latar transparan). Layout-nya cwc_<id>.xml. aw/ah = ukuran frame (untuk rasio),
  *           boxes = posisi teks jam/tanggal/kota sebagai pecahan frame (dipakai pratinjau di app).
+ * - clock : khusus tema JAM ANALOG (gambar tanpa jarum). Area persegi tempat jarum berputar sebagai
+ *           pecahan frame [left, top, lebar, tinggi]. Kalau diisi, boxes hanya berisi 2 kotak:
+ *           tanggal dan lokasi (tanpa jam digital); jarumnya digambar dari wt_ana_hand_*.png.
  */
 class WTheme(
     val id: String,
@@ -40,7 +43,8 @@ class WTheme(
     val frames: String? = null,
     val aw: Int = 0,
     val ah: Int = 0,
-    val boxes: Array<FloatArray>? = null
+    val boxes: Array<FloatArray>? = null,
+    val clock: FloatArray? = null
 )
 
 object WidgetThemes {
@@ -81,7 +85,14 @@ object WidgetThemes {
             floatArrayOf(0.5794f, 0.4847f, 0.9017f, 0.6334f),
             floatArrayOf(0.6673f, 0.6311f, 0.8802f, 0.6941f),
             floatArrayOf(0.7064f, 0.7031f, 0.8581f, 0.7617f)
-            ))
+            )),
+        // jam dinding analog: jarum jam/menit/detik berputar sesuai waktu asli (AnalogClock di widget)
+        WTheme("char_clock", "Anime Wall Clock", "Karakter", frames = "wc_char_clock", aw = 1000, ah = 648,
+            boxes = arrayOf(
+            floatArrayOf(0.2018f, 0.7673f, 0.4126f, 0.8036f),
+            floatArrayOf(0.2073f, 0.8186f, 0.4091f, 0.8570f)
+            ),
+            clock = floatArrayOf(0.3988f, 0.0704f, 0.5529f, 0.8538f))
     )
 
     /** Tema yang benar-benar bisa dipakai (vektor, atau gambarnya sudah ada di app). */
