@@ -48,7 +48,8 @@ private val FEATURES = listOf(
     Feature("Lexiaa Widget", "Widget jam real-time dengan banyak tema.", live = true, id = "widget"),
     Feature("Virtual Pet", "Pelihara Mochi, kucing lucu yang bisa diajak main.", live = true, id = "pet"),
     Feature("Game", "Mini game seru: Lari Wajah dan Gabung Foto.", live = true, id = "game"),
-    Feature("Feature 6", "Coming Soon")
+    Feature("Lexiaa Music", "Musik gratis tanpa iklan: cari, love, playlist, putar otomatis.", live = true, id = "music"),
+    Feature("Feature 7", "Coming Soon")
 )
 
 private val CLOSED_RED = Color(0xFFF87171)
@@ -73,7 +74,7 @@ private fun ClosedDialog(onClose: () -> Unit) {
 }
 
 @Composable
-fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit, onWidget: () -> Unit, onPet: () -> Unit, onGame: () -> Unit) {
+fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit, onWidget: () -> Unit, onPet: () -> Unit, onGame: () -> Unit, onMusic: () -> Unit) {
     var showClosed by remember { mutableStateOf(false) }
     if (showClosed) ClosedDialog { showClosed = false }
     LazyColumn(
@@ -93,7 +94,7 @@ fun ExploreScreen(onBack: () -> Unit, onKalender: () -> Unit, onWidget: () -> Un
                             when {
                                 f.closed -> Modifier.clickable { showClosed = true }
                                 f.live -> Modifier.clickable {
-                                    when (f.id) { "widget" -> onWidget(); "pet" -> onPet(); "game" -> onGame(); else -> onKalender() }
+                                    when (f.id) { "widget" -> onWidget(); "pet" -> onPet(); "game" -> onGame(); "music" -> onMusic(); else -> onKalender() }
                                 }
                                 else -> Modifier.alpha(0.6f)
                             }
