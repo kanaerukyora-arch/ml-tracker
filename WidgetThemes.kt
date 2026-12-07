@@ -32,6 +32,8 @@ import kotlin.math.max
  * - clock : khusus tema JAM ANALOG (gambar tanpa jarum). Area persegi tempat jarum berputar sebagai
  *           pecahan frame [left, top, lebar, tinggi]. Kalau diisi, boxes hanya berisi 2 kotak:
  *           tanggal dan lokasi (tanpa jam digital); jarumnya digambar dari wt_ana_hand_*.png.
+ *           Kalau boxes berisi 3 kotak, urutannya jam digital, tanggal, lokasi (jam dinding + jam digital).
+ * - hands : awalan nama file jarum, mis. "wt_ana_hand" -> wt_ana_hand_hour/minute/second.png
  */
 class WTheme(
     val id: String,
@@ -44,7 +46,8 @@ class WTheme(
     val aw: Int = 0,
     val ah: Int = 0,
     val boxes: Array<FloatArray>? = null,
-    val clock: FloatArray? = null
+    val clock: FloatArray? = null,
+    val hands: String = "wt_ana_hand"
 )
 
 object WidgetThemes {
@@ -92,7 +95,34 @@ object WidgetThemes {
             floatArrayOf(0.2018f, 0.7673f, 0.4126f, 0.8036f),
             floatArrayOf(0.2073f, 0.8186f, 0.4091f, 0.8570f)
             ),
-            clock = floatArrayOf(0.3988f, 0.0704f, 0.5529f, 0.8538f))
+            clock = floatArrayOf(0.3988f, 0.0704f, 0.5529f, 0.8538f)),
+        // jam dinding analog + jam digital, tanggal, lokasi (3 panel)
+        WTheme("char_clock_ice", "Moonlit Sleep Clock", "Karakter", frames = "wc_char_clock_ice", aw = 1000, ah = 667,
+            boxes = arrayOf(
+            floatArrayOf(0.6059f, 0.6953f, 0.8730f, 0.7715f),
+            floatArrayOf(0.6319f, 0.7930f, 0.8567f, 0.8477f),
+            floatArrayOf(0.6547f, 0.8652f, 0.8534f, 0.9219f)
+            ),
+            clock = floatArrayOf(0.5285f, 0.1057f, 0.4192f, 0.6284f),
+            hands = "wt_ana_hand"),
+        // jam dinding analog + jam digital, tanggal, lokasi (3 panel)
+        WTheme("char_clock_pink", "Starlit Cat Clock", "Karakter", frames = "wc_char_clock_pink", aw = 1000, ah = 667,
+            boxes = arrayOf(
+            floatArrayOf(0.6189f, 0.6855f, 0.8860f, 0.7666f),
+            floatArrayOf(0.6319f, 0.7891f, 0.8730f, 0.8457f),
+            floatArrayOf(0.6547f, 0.8633f, 0.8730f, 0.9199f)
+            ),
+            clock = floatArrayOf(0.5368f, 0.1562f, 0.3726f, 0.5586f),
+            hands = "wt_ana_hand_gold"),
+        // jam dinding analog + jam digital, tanggal, lokasi (3 panel)
+        WTheme("char_clock_red", "Crimson Rose Clock", "Karakter", frames = "wc_char_clock_red", aw = 1000, ah = 667,
+            boxes = arrayOf(
+            floatArrayOf(0.6185f, 0.6787f, 0.8691f, 0.7637f),
+            floatArrayOf(0.6673f, 0.7812f, 0.8607f, 0.8447f),
+            floatArrayOf(0.6771f, 0.8594f, 0.8581f, 0.9131f)
+            ),
+            clock = floatArrayOf(0.5447f, 0.1130f, 0.3910f, 0.5865f),
+            hands = "wt_ana_hand_rose")
     )
 
     /** Tema yang benar-benar bisa dipakai (vektor, atau gambarnya sudah ada di app). */

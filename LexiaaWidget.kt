@@ -210,7 +210,9 @@ private fun CharArt(t: WTheme, bmp: ImageBitmap?, time: String, date: String, mo
     val clk = t.clock
     val dateLong = remember(date) { LocalDateTime.now().format(lwDateLong) }
     val place = remember { WidgetCity.full() }
-    val texts = if (clk != null) listOf(dateLong, place) else listOf(time, dateLong, place)
+    val twoBoxes = clk != null && boxes.size == 2
+    val texts = if (twoBoxes) listOf(dateLong, place) else listOf(time, dateLong, place)
+    val ctx = LocalContext.current
     val serif = t.id == "char_butterfly" || clk != null
     val density = LocalDensity.current
     BoxWithConstraints(modifier.aspectRatio(t.aw.toFloat() / t.ah.toFloat()).background(Color(0xFF1A0F3D))) {
@@ -223,11 +225,11 @@ private fun CharArt(t: WTheme, bmp: ImageBitmap?, time: String, date: String, mo
             val size = minOf(bh * 0.6f, bw / (texts[i].length.coerceAtLeast(1) * 0.55f))
             Box(
                 Modifier.offset(x = w * b[0], y = h * b[1]).size(bw, bh),
-                contentAlignment = if (clk != null) Alignment.CenterStart else Alignment.Center
+                contentAlignment = if (twoBoxes) Alignment.CenterStart else Alignment.Center
             ) {
                 Text(
                     texts[i], fontSize = with(density) { size.toSp() }, color = Color.White,
-                    fontWeight = if (i == 0 && clk == null) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (i == 0 && !twoBoxes) FontWeight.Bold else FontWeight.Medium,
                     fontFamily = if (serif) FontFamily.Serif else FontFamily.SansSerif,
                     fontStyle = if (!serif && t.id != "char_pink") FontStyle.Italic else FontStyle.Normal,
                     maxLines = 1, softWrap = false
@@ -241,9 +243,11 @@ private fun CharArt(t: WTheme, bmp: ImageBitmap?, time: String, date: String, mo
             val min = n.minute + sec / 60f
             val hr = (n.hour % 12) + min / 60f
             Box(Modifier.offset(x = w * clk[0], y = h * clk[1]).size(w * clk[2], h * clk[3])) {
-                Image(painterResource(R.drawable.wt_ana_hand_hour), null, Modifier.fillMaxSize().rotate(hr * 30f))
-                Image(painterResource(R.drawable.wt_ana_hand_minute), null, Modifier.fillMaxSize().rotate(min * 6f))
-                Image(painterResource(R.drawable.wt_ana_hand_second), null, Modifier.fillMaxSize().rotate(sec * 6f))
+                fun hand(part: String, fallback: Int): Int =
+                    ctx.resources.getIdentifier(t.hands + "_" + part, "drawable", ctx.packageName).takeIf { it != 0 } ?: fallback
+                Image(painterResource(hand("hour", R.drawable.wt_ana_hand_hour)), null, Modifier.fillMaxSize().rotate(hr * 30f))
+                Image(painterResource(hand("minute", R.drawable.wt_ana_hand_minute)), null, Modifier.fillMaxSize().rotate(min * 6f))
+                Image(painterResource(hand("second", R.drawable.wt_ana_hand_second)), null, Modifier.fillMaxSize().rotate(sec * 6f))
             }
         }
     }

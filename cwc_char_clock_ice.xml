@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lexiaa Widget tema jam dinding "Moonlit Sleep": gambar TANPA jarum (latar transparan) + AnalogClock realtime
+     di atas wajah jam + jam digital, tanggal, dan lokasi realtime di 3 panel. Posisi = pecahan dari ukuran gambar (rasio 1000:667).
+     Jarum detik hanya muncul di Android 12+ (batasan AnalogClock); di bawah itu jarum jam & menit tetap jalan. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cw_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Kotak diberi padding dari kode supaya isinya selalu rasio gambar -->
+    <FrameLayout
+        android:id="@+id/cw_box"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/cwc_f0"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Lexiaa Karakter"
+            android:scaleType="fitXY" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="105.71" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="628.42"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="528.50" />
+                <AnalogClock
+                    android:id="@+id/cwc_analog"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="419.22"
+                    android:dial="@drawable/wt_ana_dial"
+                    android:hand_hour="@drawable/wt_ana_hand_hour"
+                    android:hand_minute="@drawable/wt_ana_hand_minute"
+                    android:hand_second="@drawable/wt_ana_hand_second" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="695.31" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="76.17"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="605.86" />
+                <TextClock
+                    android:id="@+id/cwc_time"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="267.10"
+                    android:autoSizeMaxTextSize="90sp"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:format12Hour="HH:mm:ss"
+                    android:format24Hour="HH:mm:ss"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#99BFE0FF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="8"
+                    android:textColor="#FFFFFFFF"
+                    android:textStyle="bold" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="127.04" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="792.97" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="54.69"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="631.92" />
+                <TextClock
+                    android:id="@+id/cwc_date"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="224.76"
+                    android:autoSizeMaxTextSize="30sp"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:format12Hour="EEEE, dd MMMM yyyy"
+                    android:format24Hour="EEEE, dd MMMM yyyy"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#99BFE0FF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="5"
+                    android:textColor="#FFFFFFFF" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="143.32" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:weightSum="1000">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="865.23" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="56.64"
+                android:orientation="horizontal"
+                android:weightSum="1000">
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="654.72" />
+                <TextView
+                    android:id="@+id/cwc_city"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="198.70"
+                    android:autoSizeMaxTextSize="30sp"
+                    android:autoSizeMinTextSize="5sp"
+                    android:autoSizeStepGranularity="1sp"
+                    android:autoSizeTextType="uniform"
+                    android:fontFamily="serif"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:shadowColor="#99BFE0FF"
+                    android:shadowDx="0"
+                    android:shadowDy="0"
+                    android:shadowRadius="5"
+                    android:textColor="#FFFFFFFF" />
+                <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="146.58" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</FrameLayout>
