@@ -498,6 +498,54 @@ fun ProfileScreen(
                 OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Keluar") }
             }
         }
+        // tampil untuk guest maupun user yang login
+        item { SupabaseActivityCard() }
+    }
+}
+
+/** Tombol manual: kirim aktivitas ke Supabase supaya project paket gratis tidak di-pause karena sepi seminggu. */
+@Composable
+fun SupabaseActivityCard() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf(Cloud.lastPing(ctx)) }
+    var msg by remember { mutableStateOf("") }
+    Glass(Modifier.fillMaxWidth()) {
+        Text("Aktivitas Supabase", fontWeight = FontWeight.Bold)
+        Text(
+            "Supabase paket gratis bisa di-pause kalau seminggu sepi. Tekan tombol ini untuk mengirim aktivitas " +
+                "ke database supaya tidak kena pause.",
+            fontSize = 12.sp, color = SOFT
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (last > 0L) "Terakhir dikirim: " +
+                java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale("id", "ID")).format(java.util.Date(last))
+            else "Belum pernah dikirim dari app ini",
+            fontSize = 12.sp, color = SOFT
+        )
+        if (msg.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(msg, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                if (!busy) {
+                    busy = true
+                    msg = ""
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { Cloud.pingActivity(ctx) }
+                        busy = false
+                        last = Cloud.lastPing(ctx)
+                        msg = if (r.ok > 0) "Berhasil: ${r.ok} dari ${r.total} permintaan terkirim ke Supabase."
+                        else "Gagal: ${r.error ?: "tidak ada respon"}"
+                    }
+                }
+            },
+            enabled = !busy, modifier = Modifier.fillMaxWidth()
+        ) { Text(if (busy) "Mengirim..." else "Kirim aktivitas sekarang") }
     }
 }
 

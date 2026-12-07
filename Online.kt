@@ -10,6 +10,9 @@ import java.time.LocalDate
 
 class CloudException(msg: String) : Exception(msg)
 
+/** Hasil satu kali "kirim aktivitas" ke Supabase: [ok] dari [total] permintaan berhasil. */
+data class PingResult(val ok: Int, val total: Int, val error: String?)
+
 data class LbRow(
     val rank: Int, val name: String, val username: String,
     val todayMs: Long, val weekMs: Long, val monthMs: Long
@@ -214,6 +217,32 @@ object Cloud {
             o.optInt("streak"), o.optBoolean("today_ok"),
             o.optInt("restores_left"), o.optBoolean("can_restore")
         )
+    }
+
+    // ---------- Aktivitas (supaya project Supabase gratis tidak kena pause) ----------
+    private fun pingPrefs(c: Context) = c.getSharedPreferences("supabase_ping", Context.MODE_PRIVATE)
+
+    /** Waktu (epoch ms) terakhir aktivitas berhasil dikirim dari tombol di Profil; 0 kalau belum pernah. */
+    fun lastPing(c: Context): Long = pingPrefs(c).getLong("last", 0L)
+
+    /**
+     * Kirim beberapa query asli ke database Supabase (leaderboard tiap app + cek username; kalau login
+     * ditambah statistik akun). Query-query ini dihitung sebagai aktivitas database oleh Supabase.
+     * Tidak mengubah/menulis data apa pun. BLOCKING: panggil dari Dispatchers.IO.
+     */
+    fun pingActivity(c: Context): PingResult {
+        var ok = 0
+        var total = 0
+        var err: String? = null
+        fun step(block: () -> Unit) {
+            total++
+            try { block(); ok++ } catch (e: Exception) { if (err == null) err = e.message }
+        }
+        for (app in Apps.ALL) step { leaderboard(app) }
+        step { rpcRaw("username_available", JSONObject().put("u", "ping" + (System.currentTimeMillis() % 100000L)), null) }
+        if (mode(c) == "user") for (app in Apps.ALL) step { myStats(c, app) }
+        if (ok > 0) pingPrefs(c).edit().putLong("last", System.currentTimeMillis()).apply()
+        return PingResult(ok, total, err)
     }
 
     fun restore(c: Context, app: PlayApp = Apps.ML): Boolean =
