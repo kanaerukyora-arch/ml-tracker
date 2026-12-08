@@ -121,6 +121,10 @@ object KuotaStore {
     fun filter(ctx: Context): String = p(ctx).getString("filter", "") ?: ""
     fun setFilter(ctx: Context, v: String) = p(ctx).edit().putString("filter", v).apply()
 
+    /** Selalu pakai mode layar (Aksesibilitas), tanpa coba sendUssdRequest dulu. */
+    fun preferAcc(ctx: Context): Boolean = p(ctx).getBoolean("prefer_acc", false)
+    fun setPreferAcc(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("prefer_acc", v).apply()
+
     fun auto(ctx: Context): Boolean = p(ctx).getBoolean("auto", true)
     fun setAuto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("auto", v).apply()
 
@@ -303,12 +307,25 @@ object KuotaUssd {
             if (code.isEmpty()) return fail(app, "Kode USSD kosong")
             val reqs = mutableListOf(code)
             KuotaStore.steps(app).split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { reqs.add(it) }
-            val tm = telephony(app)
+            val accOn = KuotaUssdAcc.isEnabled(app)
             var last = ""
-            for ((i, r) in reqs.withIndex()) {
-                if (i > 0) Thread.sleep(1500)
-                val (t, e) = send(tm, r)
-                if (t == null) return fail(app, e ?: "Tidak ada balasan dari XL", last)
+            var apiErr: String? = null
+            if (KuotaStore.preferAcc(app) && accOn) {
+                apiErr = "mode layar dipilih"
+            } else {
+                val tm = telephony(app)
+                for ((i, r) in reqs.withIndex()) {
+                    if (i > 0) Thread.sleep(1500)
+                    val (t, e) = send(tm, r)
+                    if (t == null) { apiErr = e ?: "Tidak ada balasan dari XL"; break }
+                    last = t
+                }
+            }
+            if (apiErr != null) {
+                if (!accOn) return fail(app, "$apiErr. Coba aktifkan Mode layar (Aksesibilitas) di bawah.", last)
+                // jalur cadangan: buka dialer asli, popup USSD dibaca & diklik oleh layanan Aksesibilitas
+                val (t, e) = KuotaUssdAcc.run(app, code, reqs.drop(1))
+                if (t == null) return fail(app, e ?: "Tidak ada balasan dari XL", "")
                 last = t
             }
             val mb = KuotaParser.parse(last, KuotaStore.filter(app))

@@ -159,6 +159,9 @@ fun KuotaScreen(onBack: () -> Unit) {
     val battOk = remember(tick) {
         ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
     }
+    val accOn = remember(tick) { KuotaUssdAcc.isEnabled(ctx) }
+    val overlayOk = remember(tick) { Settings.canDrawOverlays(ctx) }
+    var preferAcc by remember { mutableStateOf(KuotaStore.preferAcc(ctx)) }
     val low = remain >= 0 && remain <= threshold
 
     Column(
@@ -242,6 +245,49 @@ fun KuotaScreen(onBack: () -> Unit) {
                         } catch (e: Exception) { }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Izinkan jalan di latar belakang") }
                 }
+            }
+        }
+
+        // ---- mode layar (aksesibilitas)
+        Glass(Modifier.fillMaxWidth()) {
+            Text("Mode layar (Aksesibilitas)", fontWeight = FontWeight.Bold)
+            Text(
+                "Cadangan kalau XL menolak cara biasa. App membuka dialer asli, membaca popup USSD, lalu memilih menunya sendiri. " +
+                    "Status: " + (if (accOn) "AKTIF" else "belum aktif"),
+                fontSize = 12.sp, color = if (accOn) K_OK else SOFT
+            )
+            if (!accOn) {
+                Button(onClick = {
+                    try { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+                }, modifier = Modifier.fillMaxWidth()) { Text("1. Buka Pengaturan Aksesibilitas") }
+                Text(
+                    "Cari \"Lexiaa Kuota\" lalu nyalakan. Kalau tombolnya abu-abu (Android 13+ untuk app di luar Play Store), buka Info app, " +
+                        "tekan titik tiga di kanan atas, pilih \"Izinkan pengaturan terbatas\", lalu ulangi.",
+                    fontSize = 11.sp, color = SOFT
+                )
+                OutlinedButton(onClick = {
+                    try {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) { }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Buka Info app") }
+            }
+            if (!overlayOk) {
+                Text("Supaya dialer bisa dibuka otomatis saat cek berkala di latar belakang:", fontSize = 12.sp, color = SOFT)
+                OutlinedButton(onClick = {
+                    try {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) { }
+                }, modifier = Modifier.fillMaxWidth()) { Text("Izinkan tampil di atas app lain") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Selalu pakai mode ini", Modifier.weight(1f))
+                Switch(checked = preferAcc, onCheckedChange = { preferAcc = it; KuotaStore.setPreferAcc(ctx, it) })
             }
         }
 
