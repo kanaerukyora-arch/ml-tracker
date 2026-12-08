@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SyncWorker.schedule(this)
+        Kuota.boot(this)
         StreakReminder.schedule(this)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFF8B5CF6))) {
@@ -400,7 +401,7 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
         }
     }
 
-    BackHandler(enabled = page != 0) { page = if (page == 2 || page == 3 || page == 4 || page == 5 || page == 6) 1 else 0 }
+    BackHandler(enabled = page != 0) { page = if (page == 2 || page == 3 || page == 4 || page == 5 || page == 6 || page == 7) 1 else 0 }
 
     ProvideTextStyle(TextStyle(color = Color.White, shadow = Shadow(Color(0xAAA78BFA), Offset.Zero, 14f))) {
     Box(Modifier.fillMaxSize()) {
@@ -410,12 +411,13 @@ fun Screen(mode: String, onMode: (String) -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 val s = snap
-                if (page == 6) MusicScreen(onBack = { page = 1 })
+                if (page == 7) KuotaScreen(onBack = { page = 1 })
+                else if (page == 6) MusicScreen(onBack = { page = 1 })
                 else if (page == 5) GamesScreen(onBack = { page = 1 })
                 else if (page == 4) VirtualPetScreen(onBack = { page = 1 })
                 else if (page == 3) LexiaaWidgetScreen(onBack = { page = 1 })
                 else if (page == 2) KalenderScreen(onBack = { page = 1 })
-                else if (page == 1) ExploreScreen(onBack = { page = 0 }, onKalender = { page = 2 }, onWidget = { page = 3 }, onPet = { page = 4 }, onGame = { page = 5 }, onMusic = { page = 6 })
+                else if (page == 1) ExploreScreen(onBack = { page = 0 }, onKalender = { page = 2 }, onWidget = { page = 3 }, onPet = { page = 4 }, onGame = { page = 5 }, onMusic = { page = 6 }, onKuota = { page = 7 })
                 else if (nav == 3) AlarmScreen()
                 else if (nav == 4) LeaderboardScreen(
                     selApp, { selApp = it }, lb[selApp.key], me[selApp.key], loggedIn,
