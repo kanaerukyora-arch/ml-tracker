@@ -121,6 +121,10 @@ object KuotaStore {
     fun filter(ctx: Context): String = p(ctx).getString("filter", "") ?: ""
     fun setFilter(ctx: Context, v: String) = p(ctx).edit().putString("filter", v).apply()
 
+    /** Area XL kita (1-4). Kuota "di AreaN" hanya dihitung kalau N sama dengan area ini. */
+    fun area(ctx: Context): Int = p(ctx).getInt("area", 4).coerceIn(1, 4)
+    fun setArea(ctx: Context, v: Int) = p(ctx).edit().putInt("area", v).apply()
+
     fun auto(ctx: Context): Boolean = p(ctx).getBoolean("auto", true)
     fun setAuto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("auto", v).apply()
 
@@ -202,36 +206,48 @@ object KuotaParser {
         }
     }
 
-    /** Satu baris bisa memuat banyak kuota ("0GB Nasional,0GB Area2,1.3GB myRewards"): semua dijumlahkan. */
-    private fun lineQty(line: String): Double? {
+    private val AREA = Regex("""^\s*(?:di|pada|untuk)?\s*area\s*(\d)""", RegexOption.IGNORE_CASE)
+
+    /** Satu potongan kuota dalam balasan: jumlah (MB), label teks setelahnya, dan area (null = kuota umum). */
+    data class Item(val mb: Double, val label: String, val area: Int?, val counted: Boolean)
+
+    private fun lineItems(line: String, myArea: Int): List<Item> {
         val low = line.lowercase()
         val from = low.indexOf("sisa").let { if (it >= 0) it else 0 }
-        val all = QTY.findAll(line, from).mapNotNull { toMb(it.groupValues[1], it.groupValues[2]) }.toList()
-        if (all.isEmpty()) return null
+        val ms = QTY.findAll(line, from).toList()
+        val items = ArrayList<Item>()
+        for ((i, m) in ms.withIndex()) {
+            val mb = toMb(m.groupValues[1], m.groupValues[2]) ?: continue
+            val end = m.range.last + 1
+            val next = if (i + 1 < ms.size) ms[i + 1].range.first else line.length
+            val label = line.substring(end, next).trim().trim(',', '&', ' ')
+            val area = AREA.find(line.substring(end).take(20))?.groupValues?.get(1)?.toIntOrNull()
+            items.add(Item(mb, label, area, area == null || area == myArea))
+        }
         // "sisa X dari Y": X saja, jangan ikut menjumlahkan total paket
-        return if (low.contains(" dari ")) all.first() else all.sum()
+        return if (low.contains(" dari ") && items.isNotEmpty()) listOf(items.first()) else items
     }
 
-    /**
-     * Jumlahkan sisa kuota dari balasan. Aturan:
-     * - per baris semua angka kuota dijumlahkan (mulai dari kata "sisa" kalau ada; kalau ada "dari", hanya angka pertama);
-     * - kalau ada baris "total" dan tidak ada kata kunci, hanya baris itu yang dipakai;
-     * - kalau ada kata kunci, hanya baris yang memuat salah satu kata kunci yang dihitung.
-     */
-    fun parse(text: String, keyword: String): Double? {
+    private fun pickLines(text: String, keyword: String): List<String> {
         val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
         val kw = keyword.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         val use = if (kw.isEmpty()) lines else lines.filter { l -> kw.any { l.lowercase().contains(it) } }
         val total = if (kw.isEmpty()) use.firstOrNull { it.lowercase().contains("total") && QTY.containsMatchIn(it) } else null
-        val pick = if (total != null) listOf(total) else use
-        var sum = 0.0
-        var found = false
-        for (l in pick) {
-            val q = lineQty(l) ?: continue
-            sum += q
-            found = true
-        }
-        return if (found) sum else null
+        return if (total != null) listOf(total) else use
+    }
+
+    /** Semua kuota di balasan, dengan tanda mana yang dihitung (kuota umum + kuota area kita). */
+    fun items(text: String, keyword: String, myArea: Int): List<Item> =
+        pickLines(text, keyword).flatMap { lineItems(it, myArea) }
+
+    /**
+     * Jumlahkan sisa kuota dari balasan: semua kuota umum (Nasional, myRewards, dll) + kuota "di AreaN"
+     * hanya kalau N = area kita. Kuota area lain tetap terbaca (lihat items) tapi tidak dijumlahkan.
+     */
+    fun parse(text: String, keyword: String, myArea: Int): Double? {
+        val its = items(text, keyword, myArea)
+        if (its.isEmpty()) return null
+        return its.filter { it.counted }.sumOf { it.mb }
     }
 }
 
@@ -315,7 +331,7 @@ object KuotaUssd {
                 if (t == null) return fail(app, e ?: "Tidak ada balasan dari XL", last)
                 last = t
             }
-            val mb = KuotaParser.parse(last, KuotaStore.filter(app))
+            val mb = KuotaParser.parse(last, KuotaStore.filter(app), KuotaStore.area(app))
                 ?: return fail(
                     app,
                     "Balasan XL tidak terbaca sebagai kuota. Lihat isi balasan di bawah, lalu atur 'Langkah lanjutan' atau 'Kata kunci'.",

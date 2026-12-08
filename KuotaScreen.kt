@@ -107,6 +107,7 @@ fun KuotaScreen(onBack: () -> Unit) {
     var code by remember { mutableStateOf(KuotaStore.code(ctx)) }
     var steps by remember { mutableStateOf(KuotaStore.steps(ctx)) }
     var filter by remember { mutableStateOf(KuotaStore.filter(ctx)) }
+    var area by remember { mutableIntStateOf(KuotaStore.area(ctx)) }
     var auto by remember { mutableStateOf(KuotaStore.auto(ctx)) }
     var interval by remember { mutableIntStateOf(KuotaStore.intervalMin(ctx)) }
     var threshold by remember { mutableIntStateOf(KuotaStore.thresholdMb(ctx)) }
@@ -268,6 +269,12 @@ fun KuotaScreen(onBack: () -> Unit) {
                 Text("Cek kuota otomatis", Modifier.weight(1f))
                 Switch(checked = auto, onCheckedChange = { auto = it; KuotaStore.setAuto(ctx, it) })
             }
+            Text("Area XL kamu (kuota area lain tidak dihitung)", color = SOFT, fontSize = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1, 2, 3, 4).forEach { a ->
+                    KChip("Area $a", area == a) { area = a; KuotaStore.setArea(ctx, a) }
+                }
+            }
             Text("Cek tiap", color = SOFT, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 15, 30, 60).forEach { m ->
@@ -363,6 +370,18 @@ fun KuotaScreen(onBack: () -> Unit) {
         Glass(Modifier.fillMaxWidth()) {
             Text("Balasan XL terakhir", fontWeight = FontWeight.Bold)
             Text(if (raw.isBlank()) "Belum ada." else raw, fontSize = 12.sp, color = SOFT)
+            if (raw.isNotBlank()) {
+                val its = KuotaParser.items(raw, filter, area)
+                if (its.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Rincian kuota (Area $area)", fontWeight = FontWeight.Bold)
+                    its.forEach { it2 ->
+                        val nm = (if (it2.area != null) "Area ${it2.area}" else it2.label.ifBlank { "Kuota" }) +
+                            (if (it2.counted) "" else " (tidak dihitung)")
+                        KRow(nm, kuotaFmtMb(it2.mb))
+                    }
+                }
+            }
             if (hist.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text("Riwayat pemeriksaan", fontWeight = FontWeight.Bold)
