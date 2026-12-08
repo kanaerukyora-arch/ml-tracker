@@ -21,7 +21,7 @@ jobs:
           mv ic_launcher_foreground.* ic_launcher_background.xml app/src/main/res/drawable/
           mv ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/
           mv widget_layout.xml app/src/main/res/layout/
-          mv widget_info.xml file_paths.xml app/src/main/res/xml/
+          mv widget_info.xml file_paths.xml kuota_accessibility.xml app/src/main/res/xml/
           mv clock_widget_layout.xml app/src/main/res/layout/
           mv widget_info_clock.xml app/src/main/res/xml/
           mv game_face.jpg app/src/main/res/drawable-nodpi/
