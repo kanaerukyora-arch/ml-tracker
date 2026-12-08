@@ -121,8 +121,8 @@ object KuotaStore {
     fun filter(ctx: Context): String = p(ctx).getString("filter", "") ?: ""
     fun setFilter(ctx: Context, v: String) = p(ctx).edit().putString("filter", v).apply()
 
-    /** Area XL kita (1-4). Kuota "di AreaN" hanya dihitung kalau N sama dengan area ini. */
-    fun area(ctx: Context): Int = p(ctx).getInt("area", 4).coerceIn(1, 4)
+    /** Area XL kita (1-4), 0 = abaikan semua kuota "di AreaN" (default). Kuota area hanya dihitung kalau N sama dengan area ini. */
+    fun area(ctx: Context): Int = p(ctx).getInt("area", 0).coerceIn(0, 4)
     fun setArea(ctx: Context, v: Int) = p(ctx).edit().putInt("area", v).apply()
 
     fun auto(ctx: Context): Boolean = p(ctx).getBoolean("auto", true)
@@ -222,7 +222,7 @@ object KuotaParser {
             val next = if (i + 1 < ms.size) ms[i + 1].range.first else line.length
             val label = line.substring(end, next).trim().trim(',', '&', ' ')
             val area = AREA.find(line.substring(end).take(20))?.groupValues?.get(1)?.toIntOrNull()
-            items.add(Item(mb, label, area, area == null || area == myArea))
+            items.add(Item(mb, label, area, area == null || (myArea != 0 && area == myArea)))
         }
         // "sisa X dari Y": X saja, jangan ikut menjumlahkan total paket
         return if (low.contains(" dari ") && items.isNotEmpty()) listOf(items.first()) else items

@@ -269,10 +269,10 @@ fun KuotaScreen(onBack: () -> Unit) {
                 Text("Cek kuota otomatis", Modifier.weight(1f))
                 Switch(checked = auto, onCheckedChange = { auto = it; KuotaStore.setAuto(ctx, it) })
             }
-            Text("Area XL kamu (kuota area lain tidak dihitung)", color = SOFT, fontSize = 13.sp)
+            Text("Kuota area yang dihitung (Abaikan = semua kuota \"di AreaN\" tidak dihitung)", color = SOFT, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 2, 3, 4).forEach { a ->
-                    KChip("Area $a", area == a) { area = a; KuotaStore.setArea(ctx, a) }
+                listOf(0, 1, 2, 3, 4).forEach { a ->
+                    KChip(if (a == 0) "Abaikan" else "Area $a", area == a) { area = a; KuotaStore.setArea(ctx, a) }
                 }
             }
             Text("Cek tiap", color = SOFT, fontSize = 13.sp)
@@ -374,7 +374,7 @@ fun KuotaScreen(onBack: () -> Unit) {
                 val its = KuotaParser.items(raw, filter, area)
                 if (its.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text("Rincian kuota (Area $area)", fontWeight = FontWeight.Bold)
+                    Text("Rincian kuota (" + (if (area == 0) "tanpa kuota area" else "Area $area") + ")", fontWeight = FontWeight.Bold)
                     its.forEach { it2 ->
                         val nm = (if (it2.area != null) "Area ${it2.area}" else it2.label.ifBlank { "Kuota" }) +
                             (if (it2.counted) "" else " (tidak dihitung)")
