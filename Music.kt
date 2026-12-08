@@ -371,6 +371,7 @@ object MusicApi {
 
     private suspend fun fan(text: String): List<Track> = coroutineScope {
         listOf(
+            async(Dispatchers.IO) { YtMusic.search(text) },
             async(Dispatchers.IO) { audiusSearch(text) },
             async(Dispatchers.IO) { jamendoSearch(text) },
             async(Dispatchers.IO) { openverseSearch(text) },
@@ -381,6 +382,7 @@ object MusicApi {
 
     private suspend fun playable(text: String): List<Track> = coroutineScope {
         listOf(
+            async(Dispatchers.IO) { YtMusic.search(text) },
             async(Dispatchers.IO) { audiusSearch(text) },
             async(Dispatchers.IO) { jamendoSearch(text) }
         ).awaitAll().flatten()
@@ -443,16 +445,14 @@ object MusicApi {
         trendCache?.let { if (System.currentTimeMillis() - it.first < 900_000L && it.second.isNotEmpty()) return it.second }
         val lists = coroutineScope {
             listOf(
+                async(Dispatchers.IO) { YtMusic.search("lagu indonesia terpopuler") },
                 async(Dispatchers.IO) { audiusTrending(null) },
                 async(Dispatchers.IO) { jamendoTag(null) }
             ).awaitAll()
         }
-        val a = lists[0]
-        val b = lists[1]
         val mixed = ArrayList<Track>()
-        for (i in 0 until maxOf(a.size, b.size)) {
-            if (i < a.size) mixed.add(a[i])
-            if (i < b.size) mixed.add(b[i])
+        for (i in 0 until lists.maxOf { it.size }) {
+            for (l in lists) if (i < l.size) mixed.add(l[i])
         }
         val r = dedupe(mixed)
         trendCache = System.currentTimeMillis() to r
@@ -484,6 +484,13 @@ object MusicApi {
      */
     suspend fun related(seed: Track, exclude: Set<String>): List<Track> {
         val pool = ArrayList<Track>()
+        if (seed.source == YtMusic.SOURCE) {
+            val yt = withContext(Dispatchers.IO) { YtMusic.related(seed) }
+            val seedN = musicNorm(seed.title)
+            val picks = yt.filter { it.key !in exclude && musicNorm(it.title) != seedN }.shuffled().take(8)
+            if (picks.size >= 3) return picks
+            pool.addAll(picks)
+        }
         pool.addAll(if (seed.genre.isNotBlank()) byGenre(seed.genre) else trending())
         if (pool.size < 8 && seed.artist.isNotBlank()) pool.addAll(playable(seed.artist))
         if (pool.size < 4) pool.addAll(trending())

@@ -48,7 +48,7 @@ private val FEATURES = listOf(
     Feature("Lexiaa Widget", "Widget jam real-time dengan banyak tema.", live = true, id = "widget"),
     Feature("Virtual Pet", "Pelihara Mochi, kucing lucu yang bisa diajak main.", live = true, id = "pet"),
     Feature("Game", "Mini game seru: Lari Wajah dan Gabung Foto.", live = true, id = "game"),
-    Feature("Lexiaa Music", "Musik gratis tanpa iklan: cari, love, playlist, putar otomatis.", live = true, id = "music"),
+    Feature("Lexiaa Music", "Musik tanpa iklan dari YouTube Music: cari, love, playlist, putar di latar belakang, putar otomatis.", live = true, id = "music"),
     Feature("Lexiaa Kuota", "Pantau sisa kuota XL otomatis + alarm peringatan saat kuota menipis.", live = true, id = "kuota")
 )
 
