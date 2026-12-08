@@ -151,6 +151,7 @@ object KuotaStore {
 
     fun saveOk(ctx: Context, mb: Double, raw: String) {
         val now = System.currentTimeMillis()
+        try { KuotaWidgetPrefs.observe(ctx, mb) } catch (e: Exception) { }
         p(ctx).edit().putFloat("remain", mb.toFloat()).putLong("ok_ts", now)
             .putString("raw", raw).putString("err", "").apply()
         val arr = try { JSONArray(p(ctx).getString("hist", "[]")) } catch (e: Exception) { JSONArray() }
@@ -339,6 +340,7 @@ object KuotaUssd {
                 )
             KuotaStore.saveOk(app, mb, last)
             KuotaAlert.evaluate(app)
+            try { LexiaaKuotaWidget.refreshAll(app) } catch (e: Exception) { }
             return KuotaResult(true, mb, last, "")
         } catch (e: Exception) {
             return fail(app, "Error: ${e.message}")
@@ -738,6 +740,7 @@ class KuotaMonitorService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             try { KuotaUsage.sample(this@KuotaMonitorService) } catch (e: Exception) { }
+            try { LexiaaKuotaWidget.refreshAll(this@KuotaMonitorService) } catch (e: Exception) { }
             try { maybeCheck() } catch (e: Exception) { }
             try { refreshNotif() } catch (e: Exception) { }
             handler.postDelayed(this, 5000)

@@ -137,6 +137,7 @@ fun LexiaaWidgetScreen(onBack: () -> Unit) {
                     )
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) { KuotaWidgetCard() }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (c in cats) CatChip(c, c == cat) { cat = c }

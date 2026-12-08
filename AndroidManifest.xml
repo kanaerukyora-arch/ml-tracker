@@ -134,6 +134,15 @@
                 android:resource="@xml/widget_info_char" />
         </receiver>
 
+        <receiver android:name=".LexiaaKuotaWidget" android:exported="false" android:label="Lexiaa Kuota">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_kuota" />
+        </receiver>
+
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
