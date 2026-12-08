@@ -34,6 +34,9 @@ jobs:
           mv wc_*.webp app/src/main/res/drawable-nodpi/
           mv cwc_*.xml app/src/main/res/layout/
           mv widget_info_char.xml app/src/main/res/xml/
+          # widget kuota (Lexiaa Kuota)
+          mv kuota_widget_layout.xml app/src/main/res/layout/
+          mv widget_info_kuota.xml app/src/main/res/xml/
       - name: Naikkan versionCode otomatis
         run: sed -i "s/versionCode = [0-9]*/versionCode = $((100 + GITHUB_RUN_NUMBER))/" app/build.gradle.kts
       - uses: actions/setup-java@v4
