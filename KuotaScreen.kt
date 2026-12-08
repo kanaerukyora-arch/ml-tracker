@@ -106,6 +106,7 @@ fun KuotaScreen(onBack: () -> Unit) {
 
     var code by remember { mutableStateOf(KuotaStore.code(ctx)) }
     var steps by remember { mutableStateOf(KuotaStore.steps(ctx)) }
+    var extra by remember { mutableStateOf(KuotaStore.extra(ctx)) }
     var filter by remember { mutableStateOf(KuotaStore.filter(ctx)) }
     var area by remember { mutableIntStateOf(KuotaStore.area(ctx)) }
     var auto by remember { mutableStateOf(KuotaStore.auto(ctx)) }
@@ -310,6 +311,16 @@ fun KuotaScreen(onBack: () -> Unit) {
                 value = steps, onValueChange = { steps = it; KuotaStore.setSteps(ctx, it) },
                 singleLine = true, label = { Text("Langkah lanjutan (opsional, misal 1,2)") },
                 modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = extra, onValueChange = { extra = it; KuotaStore.setExtra(ctx, it) },
+                label = { Text("Kode USSD tambahan (opsional, misal *808#,5,1)") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                "Kode utama hanya menampilkan paket Akrab + myRewards. Paket lain (Emergency Quota, paket reguler, dll) ada di menu USSD lain: " +
+                    "isi kodenya di sini (beberapa kode dipisah | ), dan hasilnya ikut dijumlahkan ke total.",
+                fontSize = 11.sp, color = SOFT
             )
             OutlinedTextField(
                 value = filter, onValueChange = { filter = it; KuotaStore.setFilter(ctx, it) },

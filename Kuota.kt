@@ -114,6 +114,10 @@ object KuotaStore {
     fun setCode(ctx: Context, v: String) = p(ctx).edit().putString("code", v).apply()
 
     /** Balasan lanjutan (dipisah koma) kalau *808# berupa menu, misal "1,2". Kosong = tidak ada. */
+    /** Kode USSD tambahan (opsional). Pisahkan antar-kode dengan | atau baris baru; langkah menu dipisah koma: *808#,5,1 */
+    fun extra(ctx: Context): String = p(ctx).getString("extra", "") ?: ""
+    fun setExtra(ctx: Context, v: String) = p(ctx).edit().putString("extra", v).apply()
+
     fun steps(ctx: Context): String = p(ctx).getString("steps", "") ?: ""
     fun setSteps(ctx: Context, v: String) = p(ctx).edit().putString("steps", v).apply()
 
@@ -237,9 +241,24 @@ object KuotaParser {
         return if (total != null) listOf(total) else use
     }
 
-    /** Semua kuota di balasan, dengan tanda mana yang dihitung (kuota umum + kuota area kita). */
-    fun items(text: String, keyword: String, myArea: Int): List<Item> =
-        pickLines(text, keyword).flatMap { lineItems(it, myArea) }
+    /** Pemisah antar-balasan USSD di teks mentah (balasan utama + balasan kode tambahan). */
+    const val SEP = "\n\n=====\n\n"
+
+    /**
+     * Semua kuota di semua balasan, dengan tanda mana yang dihitung. Kuota yang persis sama (label + jumlah)
+     * yang sudah muncul di balasan sebelumnya dilewati, supaya tidak terhitung dua kali kalau dua kode USSD
+     * sama-sama menampilkannya.
+     */
+    fun items(text: String, keyword: String, myArea: Int): List<Item> {
+        val out = ArrayList<Item>()
+        val seen = HashSet<String>()
+        for (part in text.split(SEP)) {
+            val mine = pickLines(part, keyword).flatMap { lineItems(it, myArea) }
+            val fresh = mine.filter { seen.add(it.label.lowercase() + "|" + it.mb + "|" + it.area) }
+            out.addAll(fresh)
+        }
+        return out
+    }
 
     /**
      * Jumlahkan sisa kuota dari balasan: semua kuota umum (Nasional, myRewards, dll) + kuota "di AreaN"
@@ -332,6 +351,22 @@ object KuotaUssd {
                 if (t == null) return fail(app, e ?: "Tidak ada balasan dari XL", last)
                 last = t
             }
+            // kode USSD tambahan (paket lain yang tidak muncul di kode utama, mis. Emergency Quota / paket reguler)
+            val replies = mutableListOf(last)
+            val extras = KuotaStore.extra(app).split('|', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+            for (ex in extras) {
+                val seq = ex.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                var rep: String? = null
+                var errMsg: String? = null
+                for ((i, r) in seq.withIndex()) {
+                    Thread.sleep(1500)
+                    val (t, e) = send(tm, r)
+                    if (t == null) { rep = null; errMsg = e; break }
+                    rep = t
+                }
+                if (rep != null) replies.add(rep) else replies.add("[Kode tambahan $ex gagal: ${errMsg ?: "tidak ada balasan"}]")
+            }
+            last = replies.joinToString(KuotaParser.SEP)
             val mb = KuotaParser.parse(last, KuotaStore.filter(app), KuotaStore.area(app))
                 ?: return fail(
                     app,
