@@ -121,10 +121,6 @@ object KuotaStore {
     fun filter(ctx: Context): String = p(ctx).getString("filter", "") ?: ""
     fun setFilter(ctx: Context, v: String) = p(ctx).edit().putString("filter", v).apply()
 
-    /** Selalu pakai mode layar (Aksesibilitas), tanpa coba sendUssdRequest dulu. */
-    fun preferAcc(ctx: Context): Boolean = p(ctx).getBoolean("prefer_acc", false)
-    fun setPreferAcc(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("prefer_acc", v).apply()
-
     fun auto(ctx: Context): Boolean = p(ctx).getBoolean("auto", true)
     fun setAuto(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("auto", v).apply()
 
@@ -180,7 +176,7 @@ object KuotaStore {
 // ---------------------------------------------------------------- parser balasan XL
 
 object KuotaParser {
-    private val QTY = Regex("""(\d[\d.,]*)\s*(TB|GB|MB|KB)(?![A-Za-z])""", RegexOption.IGNORE_CASE)
+    private val QTY = Regex("""(?<![A-Za-z0-9])(\d[\d.,]*)\s*(TB|GB|MB|KB)(?![A-Za-z])""", RegexOption.IGNORE_CASE)
 
     fun toMb(num: String, unit: String): Double? {
         var s = num.trim().trimEnd('.', ',')
@@ -206,15 +202,19 @@ object KuotaParser {
         }
     }
 
-    private fun firstQty(line: String): Double? {
-        val from = line.lowercase().indexOf("sisa").let { if (it >= 0) it else 0 }
-        val m = QTY.find(line, from) ?: QTY.find(line) ?: return null
-        return toMb(m.groupValues[1], m.groupValues[2])
+    /** Satu baris bisa memuat banyak kuota ("0GB Nasional,0GB Area2,1.3GB myRewards"): semua dijumlahkan. */
+    private fun lineQty(line: String): Double? {
+        val low = line.lowercase()
+        val from = low.indexOf("sisa").let { if (it >= 0) it else 0 }
+        val all = QTY.findAll(line, from).mapNotNull { toMb(it.groupValues[1], it.groupValues[2]) }.toList()
+        if (all.isEmpty()) return null
+        // "sisa X dari Y": X saja, jangan ikut menjumlahkan total paket
+        return if (low.contains(" dari ")) all.first() else all.sum()
     }
 
     /**
      * Jumlahkan sisa kuota dari balasan. Aturan:
-     * - per baris diambil angka pertama (atau angka setelah kata "sisa");
+     * - per baris semua angka kuota dijumlahkan (mulai dari kata "sisa" kalau ada; kalau ada "dari", hanya angka pertama);
      * - kalau ada baris "total" dan tidak ada kata kunci, hanya baris itu yang dipakai;
      * - kalau ada kata kunci, hanya baris yang memuat salah satu kata kunci yang dihitung.
      */
@@ -227,7 +227,7 @@ object KuotaParser {
         var sum = 0.0
         var found = false
         for (l in pick) {
-            val q = firstQty(l) ?: continue
+            val q = lineQty(l) ?: continue
             sum += q
             found = true
         }
@@ -307,25 +307,12 @@ object KuotaUssd {
             if (code.isEmpty()) return fail(app, "Kode USSD kosong")
             val reqs = mutableListOf(code)
             KuotaStore.steps(app).split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { reqs.add(it) }
-            val accOn = KuotaUssdAcc.isEnabled(app)
+            val tm = telephony(app)
             var last = ""
-            var apiErr: String? = null
-            if (KuotaStore.preferAcc(app) && accOn) {
-                apiErr = "mode layar dipilih"
-            } else {
-                val tm = telephony(app)
-                for ((i, r) in reqs.withIndex()) {
-                    if (i > 0) Thread.sleep(1500)
-                    val (t, e) = send(tm, r)
-                    if (t == null) { apiErr = e ?: "Tidak ada balasan dari XL"; break }
-                    last = t
-                }
-            }
-            if (apiErr != null) {
-                if (!accOn) return fail(app, "$apiErr. Coba aktifkan Mode layar (Aksesibilitas) di bawah.", last)
-                // jalur cadangan: buka dialer asli, popup USSD dibaca & diklik oleh layanan Aksesibilitas
-                val (t, e) = KuotaUssdAcc.run(app, code, reqs.drop(1))
-                if (t == null) return fail(app, e ?: "Tidak ada balasan dari XL", "")
+            for ((i, r) in reqs.withIndex()) {
+                if (i > 0) Thread.sleep(1500)
+                val (t, e) = send(tm, r)
+                if (t == null) return fail(app, e ?: "Tidak ada balasan dari XL", last)
                 last = t
             }
             val mb = KuotaParser.parse(last, KuotaStore.filter(app))
